@@ -45,3 +45,5 @@ target_include_directories(reg2_net PUBLIC
 )
 target_link_libraries(reg2_net PUBLIC reg2_enet)
 target_compile_features(reg2_net PUBLIC cxx_std_20)
+
+add_subdirectory(packages/reg2_transport)
