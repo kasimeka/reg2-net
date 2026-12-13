@@ -47,3 +47,11 @@ target_link_libraries(reg2_net PUBLIC reg2_enet)
 target_compile_features(reg2_net PUBLIC cxx_std_20)
 
 add_subdirectory(packages/reg2_transport)
+add_subdirectory(packages/reg2_schema)
+
+if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
+    enable_testing()
+    add_executable(test_reg2_schema packages/reg2_schema/tests/test_schema.cpp)
+    target_link_libraries(test_reg2_schema PRIVATE reg2_schema)
+    add_test(NAME reg2_schema COMMAND test_reg2_schema)
+endif()
