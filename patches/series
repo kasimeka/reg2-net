@@ -11,4 +11,8 @@ engine-spawn.cpp.patch
 engine-stats.cpp.patch
 maps.cpp.patch
 maps.hpp.patch
+session-client.cpp.patch
 session-scoreboard.cpp.patch
+transport-enet_transport.cpp.patch
+transport-threaded.cpp.patch
+transport-transport.hpp.patch

@@ -238,5 +238,5 @@ net::Transport* net::CreateClientTransport(const char* hostName, uint16_t port, 
         return NULL;
     }
     t->Connecting(peer);
-    return t;
+    return CreateThreaded(t);
 }

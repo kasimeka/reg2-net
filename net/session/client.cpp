@@ -814,7 +814,7 @@ bool net::Client::TakePong(const TransportEvent& e)
     BitReader r(e.data.data(), e.data.size());
     r.Bits(8);
     const uint32_t sent = r.Bits(32);
-    const uint32_t sample = (uint32_t)NowMs() - sent;
+    const uint32_t sample = (uint32_t)(e.receivedMs ? e.receivedMs : NowMs()) - sent; // reg2client: as it came
     if (sample < 10000) // A pong from before a reconnect or a clock wrap, dropped
     {
         mPingMs = mPingMs ? (mPingMs * 3 + sample) / 4 : sample;
