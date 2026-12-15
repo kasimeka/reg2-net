@@ -40,10 +40,12 @@ build)
 record)
     rm -f "${root}"/patches/*.patch "${root}/patches/series"
     mkdir -p "${root}/patches"
-    (cd "${scratch}" && find net -type f | sort) | while read -r f; do
+    { (cd "${scratch}" && find net -type f) && (cd "${root}" && find net -type f); } | sort -u | while read -r f; do
         if ! cmp -s "${scratch}/${f}" "${root}/${f}"; then
             name=$(echo "${f#net/}" | tr '/' '-')
-            diff -u "${scratch}/${f}" "${root}/${f}" | sed "1s|.*|--- a/${f}|; 2s|.*|+++ b/${f}|" >"${root}/patches/${name}.patch" || true
+            from=${scratch}/${f} label=a/${f}
+            [ -e "${from}" ] || from=/dev/null label=/dev/null
+            diff -u "${from}" "${root}/${f}" | sed "1s|.*|--- ${label}|; 2s|.*|+++ b/${f}|" >"${root}/patches/${name}.patch" || true
             echo "${name}.patch" >>"${root}/patches/series"
         fi
     done

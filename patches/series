@@ -11,3 +11,4 @@ engine-spawn.cpp.patch
 engine-stats.cpp.patch
 maps.cpp.patch
 maps.hpp.patch
+session-scoreboard.cpp.patch

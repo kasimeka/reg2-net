@@ -68,6 +68,21 @@ struct Host
     s32 (*FontRemap)(s32 font, s32 player);
     // The mixer's counters since the last call (port/src/net_hooks.hpp port_MixerStats)
     void (*MixerStats)(PortMixerStats* out);
+    // The game's clock and frames (reG2's compat): what its step times are in, and the frames drawn
+    struct Clock
+    {
+        uint32_t (*NowMs)(); // timeGetTime: the clock the game's next step time (PortStatic 0x6F5A28) is on
+        unsigned long long (*NowNs)(); // port_NowNs
+        double (*Speed)(); // port_ClockSpeed: the game's speed setting (GTA2_SPEED), 1 normally
+        unsigned (*FrameCount)(); // port_FrameCount: frames drawn so far
+    } clock;
+    // The player's controls (reG2's compat): what the client reads besides the game's own input
+    struct Input
+    {
+        bool (*PadMode)(); // port_PadMode: the gamepad gave the last input
+        bool (*ScoresHeld)(); // port_ScoresHeld: the scoreboard's button held
+        unsigned short (*TypedChar)(int dik); // port_TypedChar: the character a key's last press typed
+    } input;
     // The game's own gRng.get_int(max): the particles' draws while the netcode doesn't separate them
     s16 (*GameRandInt)(s16 max);
     // The ambient traffic's car limit as the host's spawner has it now (port/src/net_hooks.hpp PortTrafficLimit)
@@ -208,11 +223,10 @@ inline FILE* port_fopen(const char* name, const char* mode)
     return TheHost().OpenFile(name, mode);
 }
 
-// The compat layer's Win32 clock and sleep (reG2's port/compat), which the engine's logs and waits use
+// The compat layer's Win32 clock and sleep (reG2's port/compat): the game's clock, the host's
 inline uint32_t timeGetTime()
 {
-    using namespace std::chrono;
-    return static_cast<uint32_t>(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
+    return TheHost().clock.NowMs();
 }
 inline void Sleep(uint32_t ms)
 {

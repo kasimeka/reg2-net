@@ -27,7 +27,15 @@ file(GLOB reg2client_src
     ${NET}/rand/*.cpp
     ${NET}/maps.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
+# The reG2 build this is (upstream.json): what a server compares, so it plays only with its own release
+file(READ ${CMAKE_CURRENT_SOURCE_DIR}/upstream.json upstream)
+string(JSON reg2_tag GET ${upstream} tag)
+string(JSON reg2_commit GET ${upstream} commit)
+string(REGEX REPLACE "^v" "" reg2_version ${reg2_tag})
+string(SUBSTRING ${reg2_commit} 0 10 reg2_commit)
+
 add_library(reg2client STATIC ${reg2client_src})
+target_compile_definitions(reg2client PRIVATE REG2CLIENT_BUILD="${reg2_version} ${reg2_commit}")
 target_include_directories(reg2client PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${NET} ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(reg2client PUBLIC reg2client_enet)
 target_compile_features(reg2client PUBLIC cxx_std_20)
@@ -43,4 +51,10 @@ if(PROJECT_IS_TOP_LEVEL)
         target_include_directories(test_${t} PRIVATE ${NET})
         add_test(NAME ${t} COMMAND test_${t})
     endforeach()
+endif()
+
+if(PROJECT_IS_TOP_LEVEL)
+    add_executable(reg2client_probe tools/probe.cpp)
+    target_link_libraries(reg2client_probe PRIVATE reg2client)
+    target_include_directories(reg2client_probe PRIVATE ${NET})
 endif()
