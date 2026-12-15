@@ -343,6 +343,11 @@ void net::engine::SetStandings(const std::vector<PlayerRow>& rows, int gameType)
     gStandingsType = gameType;
 }
 
+const std::vector<net::engine::PlayerRow>& net::engine::Standings()
+{
+    return gStandings;
+}
+
 bool net::engine::DrawStandings()
 {
     size_t you = 0;

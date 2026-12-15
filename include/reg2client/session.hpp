@@ -6,6 +6,7 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace net
 {
@@ -46,4 +47,16 @@ void Play();
 // game ended its own way (the window closed), else the frontend page to show. LeftWhy: why ("": the player left)
 int Leave();
 const std::string& LeftWhy();
+
+// The scoreboard as the client last had it from the server, by score (reG2's net::engine::PlayerRow), for a host's own
+// scoreboard
+struct PlayerRow
+{
+    int slot;
+    std::string name;
+    int score, money, frags, deaths; // score: the game type's (frags, points, seconds "it")
+    int ping; // ms; -1 unknown, -2 a bot
+    bool you, dead, chatting;
+};
+void Standings(std::vector<PlayerRow>& out);
 } // namespace reg2client

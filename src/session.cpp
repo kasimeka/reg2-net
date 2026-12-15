@@ -137,4 +137,14 @@ const std::string& LeftWhy()
 {
     return gLeftWhy;
 }
+
+void Standings(std::vector<PlayerRow>& out)
+{
+    out.clear();
+    for (const net::engine::PlayerRow& row : net::engine::Standings())
+    {
+        out.push_back({row.slot, row.name, row.score, row.money, row.frags, row.deaths, row.ping, row.you, row.dead,
+                       row.chatting});
+    }
+}
 } // namespace reg2client

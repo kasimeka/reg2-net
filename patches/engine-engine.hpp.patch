@@ -1,0 +1,10 @@
+--- a/net/engine/engine.hpp
++++ b/net/engine/engine.hpp
+@@ -374,6 +374,7 @@
+ // The local player's rank and score at the HUD's top left, in place of the original's list of the others and its own
+ // counter (gPortDrawNetStandings, scoreboard.cpp), from the scoreboard's rows by score; <gameType> as the welcome's
+ void SetStandings(const std::vector<PlayerRow>& rows, int gameType);
++const std::vector<PlayerRow>& Standings(); // reg2client: the rows as set, for a host's own scoreboard
+ bool DrawStandings(); // false: the local player isn't in the rows, and the original's list and counter show
+ 
+ // The checks, logs and test cheats are engine/dev/dev.hpp's.
