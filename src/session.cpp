@@ -84,7 +84,10 @@ JoinStatus PollJoin(net::engine::NetworkGame* game, std::string* error)
     {
         return JoinStatus::Waiting;
     }
-    *game = gWelcomed;
+    if (game)
+    {
+        *game = gWelcomed;
+    }
     return JoinStatus::Welcomed;
 }
 

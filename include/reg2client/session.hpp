@@ -35,7 +35,8 @@ enum class JoinStatus
     Failed, // PollJoin's error says why
 };
 
-// A join in the background: Join, then PollJoin every frame until it is welcomed or fails
+// A join in the background: Join, then PollJoin every frame until it is welcomed or fails; <game> (may be null) gets
+// the welcomed game's description, which Play boots in any case
 bool Join(const JoinRequest& request, std::string* error);
 JoinStatus PollJoin(net::engine::NetworkGame* game, std::string* error);
 void CancelJoin();
