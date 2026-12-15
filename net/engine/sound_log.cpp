@@ -5,26 +5,35 @@
 // added to the next live frame's, each once. A car's impact on another player, or by another player's car, is a guess at
 // their inputs: a live tick doesn't hear it, the settled tick does.
 #include "internal.hpp"
-#include "Source/Car.hpp"
-#include "Source/CollisionSoundQueue.hpp"
-#include "Source/Game.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/SoundObject.hpp"
-#include "Source/char.hpp"
-#include "Source/rng.hpp"
-#include "Source/sound_obj.hpp"
-#include "Source/sprite.hpp"
-#include "port/src/net_hooks.hpp"
 #include <algorithm>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
+#include "reg2client/game.hpp"
+#include "reg2client/hooks.hpp"
+#include <cassert>
+#include <string.h>
+using namespace reg2client;
 
 namespace
 {
+// reg2client: a copy of a host sound_0x68 (reG2's by value), at the host's size, read through its view
+struct SampleCopy
+{
+    alignas(16) unsigned char mBytes[256] = {};
+    SampleCopy() = default;
+    SampleCopy(sound_0x68View v)
+    {
+        assert(sound_0x68View::Size() <= sizeof(mBytes));
+        memcpy(mBytes, v.self, sound_0x68View::Size());
+    }
+    operator sound_0x68View() const
+    {
+        return sound_0x68View(const_cast<unsigned char*>(mBytes));
+    }
+};
+
 struct SoundEvent
 {
     const void* mOwner; // what the audio entity follows (its SoundObject's mpAny), or the vocals
@@ -36,7 +45,7 @@ struct SoundEvent
                 // car's on a ped, 0 the others
     s32 mX, mY; // in blocks: the collision queue's events share one owner
     uint32_t mTick;
-    sound_0x68 mSample;
+    SampleCopy mSample;
 };
 std::vector<SoundEvent> sHeard; // asked for by the live frames, or added as owed
 std::vector<SoundEvent> sWould; // asked for by resimulated ticks, the newest resimulation's of each tick
@@ -50,24 +59,24 @@ const s32 kCarOwner = 1, kCharOwner = 2, kObjectOwner = 3;
 
 s32 OwnerId(const SoundObject* o, s32* pKind)
 {
-    Sprite* sprite = o->mObjectType == SoundObjectTypeEnum::Sprite_1 ? o->mpAny.pSprite : NULL;
+    SpritePtr sprite = o->mObjectType == SoundObjectTypeEnum::Sprite_1 ? o->mpAny.pSprite : NULL;
     *pKind = -o->mObjectType;
     if (!sprite)
     {
         return 0;
     }
-    if (Car* c = sprite->AsCar())
+    if (CarPtr c = sprite->AsCar())
     {
         *pKind = kCarOwner;
         return c->mCarId;
     }
-    Char* c = sprite->AsCharB4();
+    CharPtr c = sprite->AsCharB4();
     if (c && c->mpPed)
     {
         *pKind = kCharOwner;
         return c->mpPed->mId;
     }
-    Object* obj = sprite->AsObject2C();
+    ObjectPtr obj = sprite->AsObject2C();
     *pKind = obj ? kObjectOwner : *pKind;
     return obj ? obj->mId : 0;
 }
@@ -99,12 +108,12 @@ bool Heard(const SoundEvent& e)
 // The one-shot requests in the sound's queue (a loop, mLoopCount 0, goes on by the kept channels)
 void TakeRequests(std::vector<SoundEvent>& out, uint32_t tick)
 {
-    sound_obj& s = gSound_obj;
+    sound_objView s = gSound_obj;
     const u8 q = s.mnActiveSampleQueue;
     for (u8 i = 0; i < s.mSampleRequestQueuesStatus[q]; i++)
     {
-        const sound_0x68& r = s.masSamples[q][s.mabSampleQueueIndexTable[q][i]];
-        const AudioEntity& e = s.mAudioEntities[r.mEntityIndex];
+        sound_0x68View r = s.masSamples[q][s.mabSampleQueueIndexTable[q][i]];
+        AudioEntityView e = s.mAudioEntities[r.mEntityIndex];
         if (r.mLoopCount == 0 || r.mpReleaseSource || !e.mbUsed || !e.mpObj)
         {
             continue;
@@ -122,7 +131,7 @@ void TakeRequests(std::vector<SoundEvent>& out, uint32_t tick)
     }
     if (s.mVocals.mPendingVoice)
     {
-        out.push_back({&s.mVocals, 0, 0, (u32)s.mVocals.mPendingVoice, 0, 0, tick, sound_0x68()});
+        out.push_back({&s.mVocals, 0, 0, (u32)s.mVocals.mPendingVoice, 0, 0, tick, SampleCopy()});
     }
 }
 
@@ -130,7 +139,7 @@ int EntityOf(const SoundEvent& e)
 {
     for (int i = 1; i < 1020; i++)
     {
-        const AudioEntity& a = gSound_obj.mAudioEntities[i];
+        AudioEntityView a = gSound_obj->mAudioEntities[i];
         s32 kind;
         if (a.mbUsed && a.mpObj && a.mpObj->mpAny.pAny == e.mOwner && OwnerId(a.mpObj, &kind) == e.mId && kind == e.mKind)
         {
@@ -141,7 +150,7 @@ int EntityOf(const SoundEvent& e)
 }
 
 // A blast's bang (ProcessOtherObjects: a small, a car's or item's, a large one), 0 for another sound
-int BangSize(const sound_0x68& r)
+int BangSize(sound_0x68View r)
 {
     return r.mSampIdx >= 186 && r.mSampIdx <= 188 ? (int)r.mSampIdx - 185 : 0;
 }
@@ -151,7 +160,7 @@ int BangSize(const sound_0x68& r)
 void CutSmallerBangs(const SoundEvent& w)
 {
     const uint32_t kBangTicks = 30;
-    sound_obj& s = gSound_obj;
+    sound_objView s = gSound_obj;
     const u8 q = s.mnActiveSampleQueue ? 0 : 1;
     for (const SoundEvent& h : sHeard)
     {
@@ -162,8 +171,8 @@ void CutSmallerBangs(const SoundEvent& w)
         }
         for (u8 i = 0; i < s.mSampleRequestQueuesStatus[q]; i++)
         {
-            sound_0x68& r = s.masSamples[q][s.mabSampleQueueIndexTable[q][i]];
-            if (r.mSampIdx == h.mSample.mSampIdx && abs(r.mObj.mX.ToInt() - h.mX) <= 1 && abs(r.mObj.mY.ToInt() - h.mY) <= 1)
+            sound_0x68View r = s.masSamples[q][s.mabSampleQueueIndexTable[q][i]];
+            if (r.mSampIdx == sound_0x68View(h.mSample).mSampIdx && abs(r.mObj.mX.ToInt() - h.mX) <= 1 && abs(r.mObj.mY.ToInt() - h.mY) <= 1)
             {
                 r.mReleasingVolumeDivider = 0;
             }
@@ -205,13 +214,13 @@ void GiveOwed()
         }
         given.push_back(w);
         net::engine::gSoundsGiven++;
-        if (w.mOwner == &gSound_obj.mVocals)
+        if (w.mOwner == &gSound_obj->mVocals)
         {
             // Played now: the next frame's restore and resimulated ticks empty the slot before its vocals read it
-            if (!gSound_obj.mVocals.mPendingVoice)
+            if (!gSound_obj->mVocals.mPendingVoice)
             {
-                gSound_obj.mVocals.mPendingVoice = (s32)w.mSound;
-                gSound_obj.ProcessType10_Vocals();
+                gSound_obj->mVocals.mPendingVoice = (s32)w.mSound;
+                gSound_obj->ProcessType10_Vocals();
             }
             continue;
         }
@@ -223,9 +232,9 @@ void GiveOwed()
             {
                 CutSmallerBangs(w);
             }
-            memcpy(&gSound_obj.msQueueSample, &w.mSample, sizeof(sound_0x68));
-            gSound_obj.msQueueSample.mEntityIndex = ent;
-            gSound_obj.AddSampleToRequestedQueue();
+            memcpy(gSound_obj->msQueueSample.self, w.mSample.mBytes, sound_0x68View::Size());
+            gSound_obj->msQueueSample.mEntityIndex = ent;
+            gSound_obj->AddSampleToRequestedQueue();
         }
     }
     if (upTo > sSettled)
@@ -244,24 +253,24 @@ void Prune(uint32_t now)
 
 // gPortImpactHeard: a car's impact on a ped that another player takes part in, as the ped or the car's driver, waits for
 // the tick's settling (GiveOwed); the others are as predictable as the local player's inputs and the game's own AI
-bool ImpactHeard(Sprite* a, Sprite* b)
+bool ImpactHeard(SpritePtr a, SpritePtr b)
 {
-    Car* car = a->AsCar() ? a->AsCar() : b->AsCar();
-    Char* c = a->AsCharB4() ? a->AsCharB4() : b->AsCharB4();
+    CarPtr car = a->AsCar() ? a->AsCar() : b->AsCar();
+    CharPtr c = a->AsCharB4() ? a->AsCharB4() : b->AsCharB4();
     if (sResimStep || !car || !c || !c->mpPed || !gGame_0x40)
     {
         return true;
     }
-    const Player* self = gGame_0x40->mLocalPlayer;
+    PlayerPtr self = gGame_0x40->mLocalPlayer;
     static const bool sHitLog = getenv("GTA2_NET_HITLOG") != NULL;
     if (sHitLog && car->mDriver && car->mDriver->mPlayer == self)
     {
-        const Sprite* s = c->mSpritePtr;
+        SpritePtr s = c->mSpritePtr;
         printf("net: CARHIT tick %u: ped %d player %d state %d/%d health %d at (%.2f, %.2f)\n", Tick(), (int)c->mpPed->mId,
                c->mpPed->mPlayer ? (int)c->mpPed->mPlayer->mPlayerIdx : -1, (int)c->mpPed->mPedState1, (int)c->mpPed->mPedState2,
                (int)c->mpPed->mHealth, s ? s->mXy.x.ToFloat() : 0.0f, s ? s->mXy.y.ToFloat() : 0.0f);
     }
-    auto other = [self](const Ped* p) { return p && p->mPlayer && p->mPlayer != self; };
+    auto other = [self](PedPtr p) { return p && p->mPlayer && p->mPlayer != self; };
     return !other(c->mpPed) && !other(car->mDriver);
 }
 
@@ -272,16 +281,16 @@ void LiveRequests(bool requested)
     if (!requested)
     {
         // The vocal line is taken while the entities ask for theirs
-        if (gSound_obj.mVocals.mPendingVoice)
+        if (gSound_obj->mVocals.mPendingVoice)
         {
-            sHeard.push_back({&gSound_obj.mVocals, 0, 0, (u32)gSound_obj.mVocals.mPendingVoice, 0, 0, tick, sound_0x68()});
+            sHeard.push_back({&gSound_obj->mVocals, 0, 0, (u32)gSound_obj->mVocals.mPendingVoice, 0, 0, tick, SampleCopy()});
         }
         return;
     }
     const size_t from = sHeard.size();
     TakeRequests(sHeard, tick);
     // the vocal line was noted before
-    sHeard.erase(std::remove_if(sHeard.begin() + from, sHeard.end(), [](const SoundEvent& e) { return e.mOwner == &gSound_obj.mVocals; }),
+    sHeard.erase(std::remove_if(sHeard.begin() + from, sHeard.end(), [](const SoundEvent& e) { return e.mOwner == &gSound_obj->mVocals; }),
                  sHeard.end());
     GiveOwed();
     Prune(tick);
@@ -313,7 +322,7 @@ void net::engine::SoundLogResimStep(bool on)
 
 void net::engine::SoundLogResimTick(bool applied)
 {
-    sound_obj& s = gSound_obj;
+    sound_objView s = gSound_obj;
     gPortSoundStats.resimTicks++;
     if (!s.mbSoundInitialized || !s.mServiceEnabled || !s.mType5Idx || !gPortSoundRequestsHook)
     {
@@ -326,9 +335,9 @@ void net::engine::SoundLogResimTick(bool applied)
     s.mIsPaused = gGame_0x40 && (gGame_0x40->mGameState == GameState::Paused_2 || (gPortWorldStill && gPortWorldStill()));
     gPortSoundStats.resimPaused += s.mIsPaused;
     // The channels and queues mirror the mixer (RestoreGame keeps them over a restore): as they were
-    const size_t from = offsetof(sound_obj, msQueueSample), to = offsetof(sound_obj, mUnused1440);
-    static unsigned char sChannels[offsetof(sound_obj, mUnused1440) - offsetof(sound_obj, msQueueSample)];
-    memcpy(sChannels, (unsigned char*)&s + from, to - from);
+    const size_t from = Layouts().sound_obj.msQueueSample, to = Layouts().sound_obj.mUnused1440; // reg2client: the host's
+    static std::vector<unsigned char> sChannels(to - from);
+    memcpy(sChannels.data(), (unsigned char*)&s + from, to - from);
     if (!applied && !s.mIsPaused)
     {
         s.GenerateIntegerRandomNumberTable();
@@ -362,7 +371,7 @@ void net::engine::SoundLogResimTick(bool applied)
     {
         s.IncrementAudioEntitiesAge();
     }
-    memcpy((unsigned char*)&s + from, sChannels, to - from);
+    memcpy((unsigned char*)&s + from, sChannels.data(), to - from);
 }
 
 void net::engine::SoundLogNewGame()

@@ -1,29 +1,19 @@
 // port/net (port/docs/netcode.md, "The rollback set"): a client saves the game after every tick and, when a snapshot for an
 // older tick arrives, restores that tick, applies the snapshot and resimulates up to now with its own inputs.
 #include "internal.hpp"
+#include <vector>
 #include "world.hpp"
 #include "dev/dev.hpp"
-#include "port/src/interpolation.hpp"
-#include "Source/Game.hpp"
-#include "Source/Player.hpp"
-#include "Source/Car.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/CollisionSoundQueue.hpp"
-#include "Source/CrimeReportQueue.hpp"
-#include "Source/Weapon.hpp"
-#include "Source/WeaponManager.hpp"
-#include "Source/sound_obj.hpp"
-#include "Source/Ped.hpp"
-#include "Source/rng.hpp"
-#include "Source/SoundObject.hpp"
-#include "Source/TagGame.hpp"
-#include "port/src/net_hooks.hpp"
 #include <algorithm>
 #include <stddef.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
+#include "reg2client/host.hpp"
+#include "reg2client/game.hpp"
+#include "reg2client/hooks.hpp"
+using namespace reg2client;
 
 struct net::engine::SavedWorld::Impl
 {
@@ -141,27 +131,27 @@ void net::engine::RestoreGame(const SavedWorld& in)
     // are. Restored, a volume changed in the pause menu would go back to the old one for good, and a loop started since the
     // snapshot's tick (a machine gun) played on with nothing left to stop it. Its audio entities, which follow game
     // objects, are restored.
-    const size_t to = offsetof(sound_obj, mUnused1440);
-    static unsigned char sLive[offsetof(sound_obj, mUnused1440)];
-    unsigned char* channels = (unsigned char*)&gSound_obj;
-    memcpy(sLive, channels, to);
+    const size_t to = Layouts().sound_obj.mUnused1440; // reg2client: the host's layout
+    static std::vector<unsigned char> sLive(to);
+    unsigned char* channels = (unsigned char*)gSound_obj.Get().Object();
+    memcpy(sLive.data(), channels, to);
     // So do the radios, from the car radio's stations (mRadioEmitters) on: a resimulation runs no sound, so the saves
     // would hold the radio's state from before the player got in, and the car radio would start again on another station
     // every tick; and every correction would start the police radio's call again over itself
-    const size_t radio = offsetof(sound_obj, mRadioEmitters);
-    static unsigned char sRadio[sizeof(sound_obj) - offsetof(sound_obj, mRadioEmitters)];
-    memcpy(sRadio, (unsigned char*)&gSound_obj + radio, sizeof(sRadio));
+    const size_t radio = Layouts().sound_obj.mRadioEmitters;
+    static std::vector<unsigned char> sRadio(sound_objView::Size() - radio);
+    memcpy(sRadio.data(), channels + radio, sRadio.size());
     // The window's size is this machine's, not the world's: a resize since the save (its cameras' screen size, set only
     // on a change) would otherwise go back to the old one for good
-    const Camera* view = gGame_0x40 && gGame_0x40->mLocalPlayer ? &gGame_0x40->mLocalPlayer->mViewCamera : NULL;
+    CameraPtr view = gGame_0x40 && gGame_0x40->mLocalPlayer ? &gGame_0x40->mLocalPlayer->mViewCamera : NULL;
     const s32 screenW = view ? view->mScreenPxWidth : 0, screenH = view ? view->mScreenPxHeight : 0;
     RestoreWorld(RollbackSet(), in.mImpl->bytes);
     if (view && (view->mScreenPxWidth != screenW || view->mScreenPxHeight != screenH))
     {
         gGame_0x40->SetScreenSize(screenW, screenH);
     }
-    memcpy(channels, sLive, to);
-    memcpy((unsigned char*)&gSound_obj + radio, sRadio, sizeof(sRadio));
+    memcpy(channels, sLive.data(), to);
+    memcpy(channels + radio, sRadio.data(), sRadio.size());
     RestoreReplicas(in.mImpl->replicas);
     ResimFrom(in.tick);
 }
@@ -178,7 +168,7 @@ void net::engine::ResimStepStart()
 
 void net::engine::ResimTick(const uint32_t* buttons, int count)
 {
-    Game* g = gGame_0x40;
+    GamePtr g = gGame_0x40;
     if (sFirstResim)
     {
         // By the game's cycle, as the logs stamp their ticks: a map change starts it again, not the network's tick
@@ -190,7 +180,7 @@ void net::engine::ResimTick(const uint32_t* buttons, int count)
     }
     for (int i = 0; i < count && i < (int)g->mNumPlayers; i++)
     {
-        Player* p = g->mPlayers[i];
+        PlayerPtr p = g->mPlayers[i];
         if (p && p->mInUse)
         {
             p->SetInputs(buttons[i] & 0xFFF); // the controls only: key events (chat) happen once, not per resim
@@ -207,7 +197,7 @@ void net::engine::ResimTick(const uint32_t* buttons, int count)
     {
         g->UpdateGame(); // the tick without the sound service (Game::ExecuteGame without sound)
     }
-    gTagGame.ExecuteGamemodeTick(); // a network game's frame runs it after the tick (do_network_and_local_inputs)
+    gTagGame->ExecuteGamemodeTick(); // a network game's frame runs it after the tick (do_network_and_local_inputs)
     gPortNoRumble = noRumble;
     SoundLogResimStep(false);
     GuardPeds(); // after it too: the live tick follows the last one without a frame in between
@@ -219,17 +209,17 @@ void net::engine::ResimTick(const uint32_t* buttons, int count)
     {
         gCollisionSoundQueue->Reset();
     }
-    gSound_obj.mVocals.mPendingVoice = 0; // sound_obj::PlayVocal's slot (0: none)
+    gSound_obj->mVocals.mPendingVoice = 0; // sound_obj::PlayVocal's slot (0: none)
     if (gCrimeReportQueue) // the crimes the police radio calls out
     {
         gCrimeReportQueue->mReadIdx = gCrimeReportQueue->mWriteIdx;
     }
     // ... and what it takes from peds and cars (all the Take* accessors sound_obj.cpp uses)
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         p->TakeVoiceEvent(); // what it says next (a landing from a roof, a hit)
         // Its weapons, which aren't on the weapon pool's list (an instant gang's dual pistols heard for ever)
-        for (Weapon* w : {p->mSelectedWeapon, p->mpWeapon})
+        for (WeaponPtr w : {p->mSelectedWeapon, p->mpWeapon})
         {
             if (w)
             {
@@ -237,18 +227,18 @@ void net::engine::ResimTick(const uint32_t* buttons, int count)
             }
         }
     }
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
         c->TakeSoundEvent();
         c->TakeShopEvent();
     }
-    for (Weapon* w = gWeapon_30_Pool->mPool.mpPrev; w; w = w->mpNext)
+    for (WeaponPtr w = gWeapon_30_Pool->mPool.mpPrev; w; w = w->mpNext)
     {
         w->TakeShotFired();
     }
     for (int i = 0; i < (int)g->mNumPlayers; i++) // the players' own weapons aren't on the pool's list
     {
-        if (Player* p = g->mPlayers[i])
+        if (PlayerPtr p = g->mPlayers[i])
         {
             for (int w = 0; w < kPlayerWeapons; w++)
             {

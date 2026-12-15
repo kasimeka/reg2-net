@@ -5,43 +5,12 @@
 #include "dev.hpp"
 #include "../world.hpp"
 #include <chrono>
-#include "Source/Camera.hpp"
-#include "Source/Car.hpp"
-#include "Source/Draw.hpp"
-#include "Source/Frontend.hpp"
-#include "Source/gtx_0x106C.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Game.hpp"
-#include "Source/ObjectDefinitions.hpp"
-#include "Source/Object_3C.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/ObjectPool.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/SoundObject.hpp"
-#include "Source/SpriteGrid.hpp"
-#include "Source/Weapon.hpp"
-#include "Source/WeaponManager.hpp"
-#include "Source/char.hpp"
-#include "Source/collide.hpp"
-#include "Source/gbh_graphics.hpp"
-#include "Source/sound_obj.hpp"
-#include "Source/Explosion.hpp"
-#include "Source/root_sound.hpp"
-#include "Source/sprite.hpp"
 #include <math.h>
 // Android: bionic has backtrace() from API level 33 only, above the app's minimum.
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
 #include <dlfcn.h>
 #include <execinfo.h>
 #endif
-#include "port/src/interpolation.hpp"
-#include "port/src/net_hooks.hpp"
-#include "port/src/rand/owner.hpp"
-#include "port/src/rand/state.hpp"
-#include "Source/rng.hpp"
-#include "Source/PedGroup.hpp"
-#include "Source/PublicTransport.hpp"
 #include <stdio.h>
 #include <stdlib.h>
 #include <algorithm>
@@ -50,6 +19,12 @@
 #include <string.h>
 #include <string>
 #include <unordered_map>
+#include "reg2client/game.hpp"
+#include "reg2client/host.hpp"
+#include "reg2client/hooks.hpp"
+#include "reg2client/rand/owner.hpp"
+#include "reg2client/rand/state.hpp"
+using namespace reg2client;
 
 const net::engine::DebugFlags& net::engine::Debug()
 {
@@ -67,7 +42,7 @@ using net::Snapshot;
 
 uint32_t gDebugFrame;
 
-uint32_t MappedId(const Car* car) // its net id, 0 if no snapshot car is mapped to it
+uint32_t MappedId(CarPtr car) // its net id, 0 if no snapshot car is mapped to it
 {
     for (auto& c : ReplicaCars())
     {
@@ -95,7 +70,7 @@ struct LinkWas
 std::unordered_map<const void*, LinkWas> gLinkWas; // every linked sprite as the last good pass saw it
 
 // What is wrong with a grid link's sprite (NULL: nothing)
-const char* WhatsWrong(Sprite* sp, int type, const std::set<Car*>& cars, const std::set<Char*>& chars)
+const char* WhatsWrong(SpritePtr sp, int type, const std::set<CarPtr>& cars, const std::set<CharPtr>& chars)
 {
     if (!sp)
     {
@@ -103,17 +78,17 @@ const char* WhatsWrong(Sprite* sp, int type, const std::set<Car*>& cars, const s
     }
     if (type == sprite_types_enum::car_2)
     {
-        Car* car = sp->mCarBcPtr;
+        CarPtr car = sp->mCarBcPtr;
         return !cars.count(car) ? "a car that is gone" : car->mCarSprite != sp ? "not its car's sprite" : NULL;
     }
     if (type == sprite_types_enum::ped_3)
     {
-        Char* ch = sp->mCharB4Ptr;
+        CharPtr ch = sp->mCharB4Ptr;
         return !chars.count(ch) ? "a char that is gone" : ch->mSpritePtr != sp ? "not its char's sprite" : NULL;
     }
     if (type == sprite_types_enum::object_1 || type == sprite_types_enum::code_obj1_4 || type == sprite_types_enum::map_obj_5)
     {
-        Object* o = sp->mObject2CPtr;
+        ObjectPtr o = sp->mObject2CPtr;
         return !o                       ? "no object"
              : o->mSprite != sp ? "not its object's sprite"
              : o->mDefinition && o->mDefinition->mCollisionBucketCategory != collision_bucket_category::sprite_grid_1_region_4
@@ -123,18 +98,18 @@ const char* WhatsWrong(Sprite* sp, int type, const std::set<Car*>& cars, const s
     return NULL;
 }
 
-void ReportLink(const char* where, int cellX, int y, Sprite* sp, int type, const char* wrong, const std::set<Ped*>& peds)
+void ReportLink(const char* where, int cellX, int y, SpritePtr sp, int type, const char* wrong, const std::set<PedPtr>& peds)
 {
     printf("net: CHECK frame %u %s: grid 1 cell (%d, %d) links sprite %p (type %d): %s\n", gDebugFrame, where, cellX, y, (void*)sp, type, wrong);
     if (type == sprite_types_enum::ped_3 && sp && sp->mCharB4Ptr)
     {
-        const Char* ch = sp->mCharB4Ptr;
+        CharPtr ch = sp->mCharB4Ptr;
         bool freed = false;
-        for (Char* f = gChar_B4_Pool->mPool.mpHead; f && !freed; f = f->mpNext)
+        for (CharPtr f = gChar_B4_Pool->mPool.mpHead; f && !freed; f = f->mpNext)
         {
             freed = f == ch;
         }
-        Ped* owner = ch->mpPed;
+        PedPtr owner = ch->mpPed;
         const bool live = owner && peds.count(owner);
         printf("net: CHECK   the char is %s, points to ped %p (in the pool %d, id %d, its char %p, states %d/%d)\n", freed ? "freed" : "allocated",
                (void*)owner, (int)live, live ? (int)owner->mId : -1, live ? (void*)owner->mGameObject : NULL,
@@ -150,7 +125,7 @@ void ReportLink(const char* where, int cellX, int y, Sprite* sp, int type, const
     }
 }
 
-LinkWas Record(Sprite* sp, int type, const std::unordered_map<const Char*, Ped*>& charPed, const std::unordered_map<const Ped*, uint32_t>& netIds)
+LinkWas Record(SpritePtr sp, int type, const std::unordered_map<CharPtr, PedPtr>& charPed, const std::unordered_map<PedPtr, uint32_t>& netIds)
 {
     LinkWas w = {type, type == sprite_types_enum::car_2 ? (const void*)sp->mCarBcPtr : (const void*)sp->mObject2CPtr,
                  type == sprite_types_enum::car_2 ? (int)sp->mCarBcPtr->mCarInfoIdx : -1,
@@ -160,7 +135,7 @@ LinkWas Record(Sprite* sp, int type, const std::unordered_map<const Char*, Ped*>
         auto cp = charPed.find(sp->mCharB4Ptr);
         if (cp != charPed.end())
         {
-            Ped* p = cp->second;
+            PedPtr p = cp->second;
             w.pedId = (int)p->mId;
             w.state1 = (int)p->mPedState1;
             w.state2 = (int)p->mPedState2;
@@ -179,12 +154,12 @@ LinkWas Record(Sprite* sp, int type, const std::unordered_map<const Char*, Ped*>
 bool GridsSound(const char* where)
 {
     static int sReported;
-    std::set<Car*> cars;
-    std::set<Ped*> peds;
+    std::set<CarPtr> cars;
+    std::set<PedPtr> peds;
     LiveEntities(cars, peds);
-    std::set<Char*> chars;
-    std::unordered_map<const Char*, Ped*> charPed;
-    for (Ped* p : peds)
+    std::set<CharPtr> chars;
+    std::unordered_map<CharPtr, PedPtr> charPed;
+    for (PedPtr p : peds)
     {
         if (p->mGameObject)
         {
@@ -192,20 +167,20 @@ bool GridsSound(const char* where)
             charPed[p->mGameObject] = p;
         }
     }
-    std::unordered_map<const Ped*, uint32_t> netIds;
+    std::unordered_map<PedPtr, uint32_t> netIds;
     for (auto& q : ReplicaPeds())
     {
         netIds[q.second] = q.first;
     }
     std::unordered_map<const void*, LinkWas> now;
-    GridCell* const* rows = reinterpret_cast<GridCell* const*>(gSpriteGrid_1); // mRows, private, first
+    GridCellPtr const* rows = reinterpret_cast<GridCellPtr const*>(gSpriteGrid_1.Get().Object()); // mRows, private, first
     for (int y = 0; rows && y < 256; y++)
     {
-        for (GridCell* c = rows[y]; c; c = c->mpNext)
+        for (GridCellPtr c = rows[y]; c; c = c->mpNext)
         {
-            for (GridSpriteLink* l = c->mpSpriteLinks; l; l = l->mpNext)
+            for (GridSpriteLinkPtr l = c->mpSpriteLinks; l; l = l->mpNext)
             {
-                Sprite* sp = l->mpSprite;
+                SpritePtr sp = l->mpSprite;
                 const int type = sp ? sp->GetType() : -1;
                 if (const char* wrong = WhatsWrong(sp, type, cars, chars))
                 {
@@ -227,7 +202,7 @@ bool gMarker;
 Fix16 gMarkerX, gMarkerY, gMarkerZ;
 } // namespace
 
-bool net::engine::DebugGridOk(const char* where, Car* car)
+bool net::engine::DebugGridOk(const char* where, CarPtr car)
 {
     if (Debug().checkGrid && !GridsSound(where))
     {
@@ -248,13 +223,13 @@ bool net::engine::DebugCheckPlayerCars(const char* where)
     {
         GridsSound(where);
     }
-    std::set<Car*> liveCars;
-    std::set<Ped*> livePeds;
+    std::set<CarPtr> liveCars;
+    std::set<PedPtr> livePeds;
     LiveEntities(liveCars, livePeds);
     for (int i = 0; i < PlayerCount(); i++)
     {
-        Ped* ped = InGamePed(i);
-        Car* car = ped ? ped->mCar : NULL;
+        PedPtr ped = InGamePed(i);
+        CarPtr car = ped ? ped->mCar : NULL;
         if (car && (!liveCars.count(car) || !car->mCarSprite))
         {
             if (sReported++ < 5)
@@ -265,13 +240,13 @@ bool net::engine::DebugCheckPlayerCars(const char* where)
             return false;
         }
         // Player::GetPlayerCar, the car radio's car: its corpse's in camera modes 2 and 3
-        Player* pl = GetPlayer(i);
-        Car* shown = pl && pl->mInUse ? pl->GetPlayerCar() : NULL;
+        PlayerPtr pl = GetPlayer(i);
+        CarPtr shown = pl && pl->mInUse ? pl->GetPlayerCar() : NULL;
         if (shown && (!liveCars.count(shown) || !shown->mCarSprite))
         {
             if (sReported++ < 5)
             {
-                Ped* q = pl->mCameraMode == 2 || pl->mCameraMode == 3 ? pl->mAuxPed : pl->mPlayerPed;
+                PedPtr q = pl->mCameraMode == 2 || pl->mCameraMode == 3 ? pl->mAuxPed : pl->mPlayerPed;
                 printf("net: CHECK %s: player %d's car (camera mode %d, %s ped, state %d/%d, in it %d) is gone (live %d, despawn status %d)\n",
                        where, i, (int)pl->mCameraMode, q == pl->mAuxPed ? "aux" : "own", q ? (int)q->mPedState1 : -1,
                        q ? (int)q->mPedState2 : -1, q && q->mCar == shown, (int)liveCars.count(shown),
@@ -287,7 +262,7 @@ bool net::engine::DebugCheckPlayerCars(const char* where)
             static int sDriver;
             if (sDriver++ < 10)
             {
-                Ped* d = car->mDriver;
+                PedPtr d = car->mDriver;
                 printf("net: CHECK %s: player %d drives car %d, which has driver %p (spare %d, player %d), mapped %d\n", where, i,
                        (int)car->mCarId, (void*)d, (int)IsSpareDriver(d), d && d->mPlayer ? (int)d->mPlayer->mPlayerIdx : -1,
                        (int)(MappedId(car) != 0));
@@ -300,7 +275,7 @@ bool net::engine::DebugCheckPlayerCars(const char* where)
 
 namespace
 {
-uint32_t PedNetId(const Ped* p)
+uint32_t PedNetId(PedPtr p)
 {
     for (auto& q : ReplicaPeds())
     {
@@ -314,9 +289,9 @@ uint32_t PedNetId(const Ped* p)
 
 // What is wrong between a ped and the car it drives (NULL: nothing). Ped::ExitCarStateMachine clears the driver of
 // mTargetToEnter, not of mCar, and Car::ClearDriver reads that driver
-const char* DriverWrong(const Ped* p)
+const char* DriverWrong(PedPtr p)
 {
-    const Car* car = p->mCar;
+    CarPtr car = p->mCar;
     if (!car || p->mEnterCarAsPassenger || p->mPedState2 != ped_state_2::ped2_driving_10 || car->IsTrainModel() || IsSpareDriver(p))
     {
         return NULL;
@@ -335,14 +310,14 @@ const char* DriverWrong(const Ped* p)
 
 void net::engine::DebugCheckDrivers(const char* where, uint32_t snapTick)
 {
-    static std::set<const Ped*> sWrong; // as the last check found them: each is reported when it goes wrong
+    static std::set<PedPtr> sWrong; // as the last check found them: each is reported when it goes wrong
     static int sReported;
     if (!Debug().checkGrid || !gPedPool)
     {
         return;
     }
-    std::set<const Ped*> now;
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    std::set<PedPtr> now;
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         const char* wrong = DriverWrong(p);
         if (!wrong)
@@ -355,9 +330,9 @@ void net::engine::DebugCheckDrivers(const char* where, uint32_t snapTick)
             continue;
         }
         sReported++;
-        const Car* car = p->mCar;
-        const Car* target = p->mTargetToEnter;
-        const Ped* d = car->mDriver;
+        CarPtr car = p->mCar;
+        CarPtr target = p->mTargetToEnter;
+        PedPtr d = car->mDriver;
         printf("net: CHECK frame %u tick %u %s (snapshot %u): ped %u (id %d, player %d, type %d/%d) %s: states %d/%d objective %d/%d, "
                "car %u (id %d) driver %p (ped %u, spare %d), target to enter %u (id %d) driver %p\n",
                gDebugFrame, (uint32_t)gpRng->get_cur_rng(), where, snapTick, PedNetId(p), (int)p->mId,
@@ -380,12 +355,12 @@ void net::engine::DebugCheckWeapons(const char* where, uint32_t snapTick)
 {
     static std::set<std::pair<const void*, std::string>> sWrong; // each wrong holder or list reported once
     static int sReported;
-    Game* g = gGame_0x40;
+    GamePtr g = gGame_0x40;
     if (!Debug().checkGrid || !gWeapon_30_Pool || !gPedPool || !g || sReported >= 40)
     {
         return;
     }
-    auto report = [&](const void* key, const std::string& what, const Weapon* w, const Ped* p)
+    auto report = [&](const void* key, const std::string& what, WeaponPtr w, PedPtr p)
     {
         if (!sWrong.insert(std::make_pair(key, what)).second || sReported++ >= 40)
         {
@@ -402,9 +377,9 @@ void net::engine::DebugCheckWeapons(const char* where, uint32_t snapTick)
         printf("\n");
     };
     // The pool's two lists, walked at most once round (a list that loops is what this looks for)
-    const Pool<Weapon, 255>& pool = gWeapon_30_Pool->mPool;
-    std::unordered_map<const Weapon*, int> on; // 1: the used list, 2: the free list
-    for (Weapon* w = pool.mpPrev; w; w = w->mpNext)
+    Pool_Weapon_255View pool = gWeapon_30_Pool->mPool;
+    std::unordered_map<WeaponPtr, int> on; // 1: the used list, 2: the free list
+    for (WeaponPtr w = pool.mpPrev; w; w = w->mpNext)
     {
         if (on.count(w))
         {
@@ -413,7 +388,7 @@ void net::engine::DebugCheckWeapons(const char* where, uint32_t snapTick)
         }
         on[w] = 1;
     }
-    for (Weapon* w = pool.mpStart; w; w = w->mpNext)
+    for (WeaponPtr w = pool.mpStart; w; w = w->mpNext)
     {
         const int was = on.count(w) ? on[w] : 0;
         if (was)
@@ -424,13 +399,13 @@ void net::engine::DebugCheckWeapons(const char* where, uint32_t snapTick)
         on[w] = 2;
     }
     // A player's weapons are its slot's (its ped and corpse clone may hold them); any other ped frees what it holds
-    std::unordered_map<const Weapon*, const Player*> slotOf;
+    std::unordered_map<WeaponPtr, PlayerPtr> slotOf;
     for (int i = 0; i < (int)g->mNumPlayers; i++)
     {
-        const Player* pl = g->mPlayers[i];
+        PlayerPtr pl = g->mPlayers[i];
         for (int w = 0; pl && w < kPlayerWeapons; w++)
         {
-            if (const Weapon* x = pl->mWeapons[w])
+            if (WeaponPtr x = pl->mWeapons[w])
             {
                 if (on.count(x) && on[x] == 2)
                 {
@@ -440,10 +415,10 @@ void net::engine::DebugCheckWeapons(const char* where, uint32_t snapTick)
             }
         }
     }
-    std::unordered_map<const Weapon*, const Ped*> heldBy;
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    std::unordered_map<WeaponPtr, PedPtr> heldBy;
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
-        for (const Weapon* w : {p->mSelectedWeapon, p->mpWeapon})
+        for (WeaponPtr w : {p->mSelectedWeapon, p->mpWeapon})
         {
             if (!w)
             {
@@ -454,7 +429,7 @@ void net::engine::DebugCheckWeapons(const char* where, uint32_t snapTick)
                 report(p, "held by a ped is on the free list", w, p);
                 continue;
             }
-            const Player* slot = slotOf.count(w) ? slotOf[w] : NULL;
+            PlayerPtr slot = slotOf.count(w) ? slotOf[w] : NULL;
             const bool players = p->mPlayer && (slot == p->mPlayer || (w->mCar && on.count(w)));
             if (!players && (slot || w->mCar || w->mpPed != p))
             {
@@ -470,8 +445,6 @@ void net::engine::DebugCheckWeapons(const char* where, uint32_t snapTick)
     }
 }
 
-EXTERN_GLOBAL(GridCell_Pool*, gGridCell_Pool); // defined in collide.cpp, declared in SpriteGrid.cpp only
-EXTERN_GLOBAL(GridSpriteLink_Pool*, gGridSpriteLink_Pool);
 
 void net::engine::DebugCheckGridLists(const char* where, uint32_t snapTick)
 {
@@ -480,30 +453,30 @@ void net::engine::DebugCheckGridLists(const char* where, uint32_t snapTick)
     {
         return;
     }
-    const GridCell* cells = gGridCell_Pool->mPool;
-    const GridSpriteLink* links = gGridSpriteLink_Pool->mPool;
-    auto cellOk = [&](const GridCell* c)
+    GridCellPtr cells = gGridCell_Pool->mPool;
+    GridSpriteLinkPtr links = gGridSpriteLink_Pool->mPool;
+    auto cellOk = [&](GridCellPtr c)
     {
         const size_t off = (size_t)((const char*)c - (const char*)cells);
-        return (const char*)c >= (const char*)cells && off < sizeof(gGridCell_Pool->mPool) && off % sizeof(GridCell) == 0;
+        return (const char*)c >= (const char*)cells && off < gGridCell_Pool->mPool.Size() && off % GridCellView::Size() == 0;
     };
-    auto linkOk = [&](const GridSpriteLink* l)
+    auto linkOk = [&](GridSpriteLinkPtr l)
     {
         const size_t off = (size_t)((const char*)l - (const char*)links);
-        return (const char*)l >= (const char*)links && off < sizeof(gGridSpriteLink_Pool->mPool) && off % sizeof(GridSpriteLink) == 0;
+        return (const char*)l >= (const char*)links && off < gGridSpriteLink_Pool->mPool.Size() && off % GridSpriteLinkView::Size() == 0;
     };
-    const SpriteGrid* grids[] = {gSpriteGrid_1, gSpriteGrid_2, gSpriteGrid_3};
+    SpriteGridPtr grids[] = {gSpriteGrid_1, gSpriteGrid_2, gSpriteGrid_3};
     for (int gi = 0; gi < 3; gi++)
     {
         // Its rows, the grid's only member (private, at offset 0)
-        const GridCell* const* rows = reinterpret_cast<const GridCell* const*>(grids[gi]);
+        GridCellPtr const* rows = reinterpret_cast<GridCellPtr const*>(grids[gi].Object());
         for (int y = 0; rows && y < 256; y++)
         {
             int n = 0, lastX = -1;
-            for (const GridCell* c = rows[y]; c; c = c->mpNext)
+            for (GridCellPtr c = rows[y]; c; c = c->mpNext)
             {
                 const char* wrong = !cellOk(c) ? "a cell outside the cell pool" : (int)c->mX <= lastX ? "cells out of order" : ++n > 256 ? "a row that loops" : NULL;
-                for (const GridSpriteLink* l = wrong ? NULL : c->mpSpriteLinks; l && !wrong; l = l->mpNext)
+                for (GridSpriteLinkPtr l = wrong ? NULL : c->mpSpriteLinks; l && !wrong; l = l->mpNext)
                 {
                     wrong = !linkOk(l) ? "a link outside the link pool" : !l->mpSprite ? "a link without a sprite" : NULL;
                 }
@@ -529,22 +502,22 @@ struct SpriteFreed
     const void* owner;
     void* frames[16];
 };
-std::unordered_map<const Sprite*, SpriteFreed> gSpriteFreed; // each freed sprite's last free
+std::unordered_map<SpritePtr, SpriteFreed> gSpriteFreed; // each freed sprite's last free
 uint64_t gStaleLinks, gStaleChecks;
 
 // The links to <sp> in the three sprite grids
-int GridLinksTo(const Sprite* sp)
+int GridLinksTo(SpritePtr sp)
 {
     int n = 0;
-    const SpriteGrid* grids[] = {gSpriteGrid_1, gSpriteGrid_2, gSpriteGrid_3};
-    for (const SpriteGrid* g : grids)
+    SpriteGridPtr grids[] = {gSpriteGrid_1, gSpriteGrid_2, gSpriteGrid_3};
+    for (SpriteGridPtr g : grids)
     {
-        const GridCell* const* rows = reinterpret_cast<const GridCell* const*>(g);
+        GridCellPtr const* rows = reinterpret_cast<GridCellPtr const*>(g.Object());
         for (int y = 0; rows && y < 256; y++)
         {
-            for (const GridCell* c = rows[y]; c; c = c->mpNext)
+            for (GridCellPtr c = rows[y]; c; c = c->mpNext)
             {
-                for (const GridSpriteLink* l = c->mpSpriteLinks; l; l = l->mpNext)
+                for (GridSpriteLinkPtr l = c->mpSpriteLinks; l; l = l->mpNext)
                 {
                     n += l->mpSprite == sp;
                 }
@@ -554,7 +527,7 @@ int GridLinksTo(const Sprite* sp)
     return n;
 }
 
-void SpriteFreedHook(Sprite* sp)
+void SpriteFreedHook(SpritePtr sp)
 {
     SpriteFreed& f = gSpriteFreed[sp];
     f.frame = gDebugFrame;
@@ -563,8 +536,8 @@ void SpriteFreedHook(Sprite* sp)
     f.owner = (const void*)sp->mObject2CPtr;
     // An object's model by its definition: Object::PoolDeallocate clears mModel before it frees the sprite
     f.model = -1;
-    const ObjectDefinition* def = sp->IsObject2CType() && sp->mObject2CPtr ? sp->mObject2CPtr->mDefinition : NULL;
-    for (int i = 0; def && gObjectDefinitions && i < ObjectDefinitions::k_max_definitions && f.model < 0; i++)
+    ObjectDefinitionPtr def = sp->IsObject2CType() && sp->mObject2CPtr ? sp->mObject2CPtr->mDefinition : NULL;
+    for (int i = 0; def && gObjectDefinitions && i < ObjectDefinitionsView::k_max_definitions && f.model < 0; i++)
     {
         f.model = gObjectDefinitions->mDefinitionByIdx[i] == def ? i : -1;
     }
@@ -584,19 +557,19 @@ void net::engine::DebugCheckStaleLinks(const char* where, uint32_t snapTick)
         return;
     }
     gStaleChecks++;
-    const Sprite* pool = gSpritePool->mPool.mPool;
-    const size_t kSprites = sizeof(gSpritePool->mPool.mPool) / sizeof(gSpritePool->mPool.mPool[0]);
-    const SpriteGrid* grids[] = {gSpriteGrid_1, gSpriteGrid_2, gSpriteGrid_3};
+    SpritePtr pool = gSpritePool->mPool.mPool;
+    const size_t kSprites = GTA2_COUNTOF(gSpritePool->mPool.mPool);
+    SpriteGridPtr grids[] = {gSpriteGrid_1, gSpriteGrid_2, gSpriteGrid_3};
     for (int gi = 0; gi < 3; gi++)
     {
-        const GridCell* const* rows = reinterpret_cast<const GridCell* const*>(grids[gi]);
+        GridCellPtr const* rows = reinterpret_cast<GridCellPtr const*>(grids[gi].Object());
         for (int y = 0; rows && y < 256; y++)
         {
-            for (const GridCell* c = rows[y]; c; c = c->mpNext)
+            for (GridCellPtr c = rows[y]; c; c = c->mpNext)
             {
-                for (const GridSpriteLink* l = c->mpSpriteLinks; l; l = l->mpNext)
+                for (GridSpriteLinkPtr l = c->mpSpriteLinks; l; l = l->mpNext)
                 {
-                    const Sprite* sp = l->mpSprite;
+                    SpritePtr sp = l->mpSprite;
                     if (!sp || sp->mInstanceId != 0)
                     {
                         continue;
@@ -650,9 +623,9 @@ void net::engine::DebugCheckShown(const char* where)
     }
     for (int i = 0; i < PlayerCount() && i < MAX_PLAYERS; i++)
     {
-        Player* p = GetPlayer(i);
-        Ped* ped = p && p->mInUse ? p->mPlayerPed : NULL;
-        Sprite* s = ped && !ped->mCar && !ped->isDead() ? CharSprite(ped) : NULL;
+        PlayerPtr p = GetPlayer(i);
+        PedPtr ped = p && p->mInUse ? p->mPlayerPed : NULL;
+        SpritePtr s = ped && !ped->mCar && !ped->isDead() ? CharSprite(ped) : NULL;
         if (!s)
         {
             sWrong[i] = 0;
@@ -682,12 +655,12 @@ void net::engine::DebugCheckShown(const char* where)
 
 void net::engine::DebugCheckTurrets(const char* where, uint32_t snapTick)
 {
-    static std::set<const Car*> sSaid; // each car once (a pool slot reused for another car is said again only once)
+    static std::set<CarPtr> sSaid; // each car once (a pool slot reused for another car is said again only once)
     if (!Debug().checkGrid || !gCar_BC_Pool || sSaid.size() >= 20)
     {
         return;
     }
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
         const int model = c->IsFireTruck() ? objects::water_cannon_114 : c->IsTank() ? objects::tank_cannon_148 : c->IsGunJeep() ? 248 : -1;
         // A wreck has none (Car::HandleCarExplosion), unless a player drives it: it turns the turret
@@ -697,7 +670,7 @@ void net::engine::DebugCheckTurrets(const char* where, uint32_t snapTick)
             continue;
         }
         sSaid.insert(c);
-        const Ped* d = c->mDriver;
+        PedPtr d = c->mDriver;
         printf("net: CHECK frame %u tick %u %s (snapshot %u): car %u (id %d, model %d) has no roof turret: damage %d, wreck countdown %d, "
                "engine %d, wrecked %d, driver %p (player %d)\n",
                gDebugFrame, (uint32_t)gpRng->get_cur_rng(), where, snapTick, MappedId(c), (int)c->mCarId, (int)c->mCarInfoIdx,
@@ -708,10 +681,10 @@ void net::engine::DebugCheckTurrets(const char* where, uint32_t snapTick)
 
 // Whether a car or ped is on its pool's list, allocating nothing (malloc can hang after a heap corruption); a bounded
 // walk, as the list may be what broke
-static bool LiveCar(const Car* car)
+static bool LiveCar(CarPtr car)
 {
     int n = 0;
-    for (const Car* c = gCar_BC_Pool ? gCar_BC_Pool->mPool.mpPrev : NULL; car && c && n < 4096; c = c->mpNext, n++)
+    for (CarPtr c = gCar_BC_Pool ? gCar_BC_Pool->mPool.mpPrev : NULL; car && c && n < 4096; c = c->mpNext, n++)
     {
         if (c == car)
         {
@@ -721,7 +694,7 @@ static bool LiveCar(const Car* car)
     // A train's wagons aren't on the list (TrainCars)
     for (int i = 0; car && gPublicTransport_181C && i < 10; i++)
     {
-        const Train& t = gPublicTransport_181C->mTrainArray[i];
+        TrainView t = gPublicTransport_181C->mTrainArray[i];
         for (int k = 0; t.mAllocState == 2 && k <= t.mWagonCount && k < kTrainCarriages; k++)
         {
             if (t.mCarriages[k] == car)
@@ -733,10 +706,10 @@ static bool LiveCar(const Car* car)
     return false;
 }
 
-static bool LivePed(const Ped* ped)
+static bool LivePed(PedPtr ped)
 {
     int n = 0;
-    for (const Ped* p = gPedPool ? gPedPool->mPool.mpPrev : NULL; ped && p && n < 4096; p = p->mpNext, n++)
+    for (PedPtr p = gPedPool ? gPedPool->mPool.mpPrev : NULL; ped && p && n < 4096; p = p->mpNext, n++)
     {
         if (p == ped)
         {
@@ -747,15 +720,15 @@ static bool LivePed(const Ped* ped)
 }
 
 // The crash report's line for a ped and for a car: what they are, and whether what they point to is live
-static void CrashPed(const char* what, const Ped* q)
+static void CrashPed(const char* what, PedPtr q)
 {
     if (!q)
     {
         return;
     }
     const bool live = LivePed(q);
-    const Char* c = live ? q->mGameObject : NULL;
-    const Sprite* sp = c ? c->mSpritePtr : NULL;
+    CharPtr c = live ? q->mGameObject : NULL;
+    SpritePtr sp = c ? c->mSpritePtr : NULL;
     fprintf(stderr, "net: crash state: %s ped %p live %d id %d states %d/%d objective %d player %p car %p (live %d) objective car %p (live %d) to enter %p (live %d) char %p state %d velocity %.3f at (%.2f, %.2f, %.2f)\n",
             what, (const void*)q, live, live ? (int)q->mId : -1, live ? (int)q->mPedState1 : -1, live ? (int)q->mPedState2 : -1,
             live ? (int)q->mObjective : -1, live ? (void*)q->mPlayer : NULL, live ? (void*)q->mCar : NULL,
@@ -766,14 +739,14 @@ static void CrashPed(const char* what, const Ped* q)
             sp ? sp->mZpos.ToFloat() : 0.f);
 }
 
-static void CrashCar(const char* what, const Car* car)
+static void CrashCar(const char* what, CarPtr car)
 {
     if (!car)
     {
         return;
     }
     const bool live = LiveCar(car);
-    const Sprite* sp = live ? car->mCarSprite : NULL;
+    SpritePtr sp = live ? car->mCarSprite : NULL;
     fprintf(stderr, "net: crash state: %s car %p live %d id %d model %d despawn status %d driver %p (live %d) at (%.2f, %.2f, %.2f)\n", what,
             (const void*)car, live, live ? (int)car->mCarId : -1, live ? (int)car->mCarInfoIdx : -1,
             live ? (int)car->mDespawnStatus : -1, live ? (void*)car->mDriver : NULL,
@@ -783,7 +756,7 @@ static void CrashCar(const char* what, const Car* car)
 
 void net::engine::DebugOnCrash()
 {
-    Game* g = gGame_0x40;
+    GamePtr g = gGame_0x40;
     fprintf(stderr, "net: crash state: frame %u, tick %u\n", gDebugFrame, gpRng ? (uint32_t)gpRng->get_cur_rng() : 0u);
     if (gCopyingBlock)
     {
@@ -796,39 +769,39 @@ void net::engine::DebugOnCrash()
     {
         return;
     }
-    Player* p = g->mLocalPlayer;
-    Ped* ped = p->mPlayerPed;
+    PlayerPtr p = g->mLocalPlayer;
+    PedPtr ped = p->mPlayerPed;
     CrashPed("the local player's", ped);
     CrashPed("the local player's corpse (aux)", p->mAuxPed);
     fprintf(stderr, "net: crash state: camera mode %d, the player's car (Player::GetPlayerCar) %p\n", (int)p->mCameraMode,
             (void*)p->GetPlayerCar());
-    Ped* camPed = p->mGameCamera.mTargetPed;
-    Car* camCar = p->mGameCamera.mTargetCar;
+    PedPtr camPed = p->mGameCamera.mTargetPed;
+    CarPtr camCar = p->mGameCamera.mTargetCar;
     fprintf(stderr, "net: crash state: local player %d in use %d, ped %p (live %d) car %p, camera ped %p (live %d, the player's %d) car %p (live %d)\n",
             (int)p->mPlayerIdx, (int)p->mInUse, (void*)ped, (int)LivePed(ped), ped ? (void*)ped->mCar : NULL,
             (void*)camPed, (int)LivePed(camPed), camPed == ped, (void*)camCar, (int)LiveCar(camCar));
     // The sound listener's camera (sound_obj::InterrogateAudioEntities reads its followed ped's car)
-    Camera* listener = NULL;
-    if (gSound_obj.mType5Idx)
+    CameraPtr listener = NULL;
+    if (gSound_obj->mType5Idx)
     {
-        SoundObject* so = gSound_obj.mAudioEntities[gSound_obj.mType5Idx].mpObj;
+        SoundObject* so = gSound_obj->mAudioEntities[gSound_obj->mType5Idx].mpObj;
         listener = so ? so->mpAny.pCamera_0xBC : NULL;
     }
-    Camera* cams[3] = {&p->mGameCamera, &p->mAuxGameCamera, &p->mViewCamera};
+    CameraPtr cams[3] = {&p->mGameCamera, &p->mAuxGameCamera, &p->mViewCamera};
     for (int k = 0; k < 3; k++)
     {
-        Ped* cp = cams[k]->mTargetPed;
+        PedPtr cp = cams[k]->mTargetPed;
         fprintf(stderr, "net: crash state: camera %d%s follows ped %p (live %d, in car %p live %d)\n", k, cams[k] == listener ? " (the listener)" : "",
                 (void*)cp, (int)LivePed(cp), cp && LivePed(cp) ? (void*)cp->mCar : NULL,
                 cp && LivePed(cp) ? (int)LiveCar(cp->mCar) : -1);
     }
     if (listener && listener != cams[0] && listener != cams[1] && listener != cams[2])
     {
-        Ped* cp = listener->mTargetPed;
+        PedPtr cp = listener->mTargetPed;
         fprintf(stderr, "net: crash state: the listener is another camera %p, follows ped %p (live %d, aux of the player %d)\n", (void*)listener,
                 (void*)cp, (int)LivePed(cp), cp == p->mAuxPed);
     }
-    Car* cars[2] = {ped ? ped->mCar : NULL, camPed ? camPed->mCar : NULL};
+    CarPtr cars[2] = {ped ? ped->mCar : NULL, camPed ? camPed->mCar : NULL};
     for (int k = 0; k < 2; k++)
     {
         if (cars[k])
@@ -847,8 +820,8 @@ void net::engine::DebugSetFrame(uint32_t frame)
 
 void net::engine::DebugOwnCarDiff(const Snapshot& snap)
 {
-    Ped* ped = GetPlayer(LocalPlayer()) ? GetPlayer(LocalPlayer())->mPlayerPed : NULL;
-    Car* car = ped ? ped->mCar : NULL;
+    PedPtr ped = GetPlayer(LocalPlayer()) ? GetPlayer(LocalPlayer())->mPlayerPed : NULL;
+    CarPtr car = ped ? ped->mCar : NULL;
     if (!car)
     {
         return;
@@ -864,8 +837,8 @@ void net::engine::DebugOwnCarDiff(const Snapshot& snap)
 
 std::string net::engine::DebugPlayerCar(int player, const Snapshot& snap)
 {
-    Player* p = GetPlayer(player);
-    Ped* ped = p ? p->mPlayerPed : NULL;
+    PlayerPtr p = GetPlayer(player);
+    PedPtr ped = p ? p->mPlayerPed : NULL;
     if (!ped)
     {
         return "";
@@ -892,8 +865,8 @@ std::string net::engine::DebugPlayerCar(int player, const Snapshot& snap)
 void net::engine::DebugSelfLog(uint32_t frame)
 {
     static uint32_t sUntil;
-    Player* p = Debug().selfLog ? GetPlayer(LocalPlayer()) : NULL;
-    Ped* ped = p ? p->mPlayerPed : NULL;
+    PlayerPtr p = Debug().selfLog ? GetPlayer(LocalPlayer()) : NULL;
+    PedPtr ped = p ? p->mPlayerPed : NULL;
     if (!ped)
     {
         return;
@@ -906,10 +879,10 @@ void net::engine::DebugSelfLog(uint32_t frame)
     {
         return;
     }
-    Sprite* s = PedSprite(ped);
+    SpritePtr s = PedSprite(ped);
     const Foci foci = PlayerFoci(LocalPlayer());
     int cars = 0; // around what the view follows
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c && foci.count; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c && foci.count; c = c->mpNext)
     {
         cars += c->mCarSprite && Near(c->mCarSprite, Fix16(foci.x[0]).mValue, Fix16(foci.y[0]).mValue, Fix16(10).mValue);
     }
@@ -932,8 +905,8 @@ void net::engine::DebugAnimLog(uint32_t frame)
     char buf[160];
     for (int i = 0; i < PlayerCount(); i++)
     {
-        Ped* ped = InGamePed(i);
-        Char* c = ped ? ped->mGameObject : NULL;
+        PedPtr ped = InGamePed(i);
+        CharPtr c = ped ? ped->mGameObject : NULL;
         if (c && i != LocalPlayer())
         {
             snprintf(buf, sizeof(buf), " p%d[in 0x%x ped %d/%d char %d anim %d frame %d timer %d]", i, (unsigned)GetPlayer(i)->mInputs,
@@ -956,18 +929,18 @@ void net::engine::DebugSoundChannels(uint32_t frame)
     char buf[96];
     for (int i = 0; i < SOUND_CHANNELS; i++)
     {
-        const sound_0x68& a = gSound_obj.mActiveSamples[i];
+        sound_0x68View a = gSound_obj->mActiveSamples[i];
         if (a.mbIsBeingPlayed)
         {
             snprintf(buf, sizeof(buf), " ch%d:ent%d/samp%d/loops%u/type%d/rel%u/ftp%d", i, a.mEntityIndex, a.mSampIdx, a.mLoopCount,
                      a.mType, a.mReleasingVolumeDivider, a.mFramesToPlay);
             line += buf;
             const int ent = a.mEntityIndex;
-            const AudioEntity* ae = ent >= 0 && ent < 1020 ? &gSound_obj.mAudioEntities[ent] : NULL;
+            AudioEntityPtr ae = ent >= 0 && ent < 1020 ? &gSound_obj->mAudioEntities[ent] : NULL;
             if (ae && ae->mbUsed && ae->mpObj && ae->mpObj->mObjectType == 7)
             {
-                const Weapon* w = ae->mpObj->mpAny.pWeapon_30;
-                const Ped* ped = w ? w->mpPed : NULL;
+                WeaponPtr w = ae->mpObj->mpAny.pWeapon_30;
+                PedPtr ped = w ? w->mpPed : NULL;
                 snprintf(buf, sizeof(buf), "[weapon %d ammo %d reload %d shot %d ped %d player %d]", w ? w->mWeaponType : -1, w ? w->mAmmo : -1,
                          w ? w->mReloadTimer : -1, w ? w->mShotFired : -1, ped ? ped->mId : -1,
                          ped && ped->mPlayer ? ped->mPlayer->mPlayerIdx : -1);
@@ -977,16 +950,16 @@ void net::engine::DebugSoundChannels(uint32_t frame)
     }
     // The car radio: the local player's car, the station and its variant, and how many other players are in cars
     static std::string sRadioLast;
-    const u8 e = gSound_obj.mActiveEmitterIdx[0];
-    Car* car = gGame_0x40 && gGame_0x40->mLocalPlayer ? gGame_0x40->mLocalPlayer->GetPlayerCar() : NULL;
+    const u8 e = gSound_obj->mActiveEmitterIdx[0];
+    CarPtr car = gGame_0x40 && gGame_0x40->mLocalPlayer ? gGame_0x40->mLocalPlayer->GetPlayerCar() : NULL;
     int others = 0;
     for (int i = 0; gGame_0x40 && i < gGame_0x40->mNumPlayers; i++)
     {
-        Player* p = gGame_0x40->mPlayers[i];
+        PlayerPtr p = gGame_0x40->mPlayers[i];
         others += p && p != gGame_0x40->mLocalPlayer && p->GetPlayerCar();
     }
-    snprintf(buf, sizeof(buf), "car %d, in %d, station %d%s, others in cars %d", car ? car->mCarId : -1, gSound_obj.mbInRadioCar,
-             e < 5 ? gSound_obj.mRadioEmitters[e].mStationIdx : -1, gSound_obj.mMainVariant ? "" : "A", others);
+    snprintf(buf, sizeof(buf), "car %d, in %d, station %d%s, others in cars %d", car ? car->mCarId : -1, gSound_obj->mbInRadioCar,
+             e < 5 ? gSound_obj->mRadioEmitters[e].mStationIdx : -1, gSound_obj->mMainVariant ? "" : "A", others);
     if (sRadioLast != buf)
     {
         printf("net: frame %u, radio: %s\n", frame, buf);
@@ -994,7 +967,7 @@ void net::engine::DebugSoundChannels(uint32_t frame)
     }
     if (line != sLast)
     {
-        printf("net: frame %u, sound channels:%s (init %d)\n", frame, line.c_str(), gSound_obj.mbSoundInitialized);
+        printf("net: frame %u, sound channels:%s (init %d)\n", frame, line.c_str(), gSound_obj->mbSoundInitialized);
         sLast = line;
     }
 }
@@ -1008,7 +981,7 @@ void net::engine::SetServerMarker(int32_t x, int32_t y, int32_t z)
 }
 
 // GTA2_NET_MARKER: the square where the newest snapshot has the local player, over the frame (DrawOverlay)
-void net::engine::DebugDrawMarker(Camera* cam)
+void net::engine::DebugDrawMarker(CameraPtr cam)
 {
     if (!gMarker)
     {
@@ -1030,27 +1003,27 @@ void net::engine::DebugDrawMarker(Camera* cam)
 void net::engine::GangLog(bool server)
 {
     static const bool on = getenv("GTA2_NET_GANGLOG") != NULL;
-    Ped* leader = on ? InGamePed(0) : NULL;
-    PedGroup* g = leader ? leader->mPedGroup : NULL;
+    PedPtr leader = on ? InGamePed(0) : NULL;
+    PedGroupPtr g = leader ? leader->mPedGroup : NULL;
     const uint32_t tick = (uint32_t)gpRng->get_cur_rng();
     if (!g || tick % 15)
     {
         return;
     }
-    std::unordered_map<const Ped*, uint32_t> ids;
+    std::unordered_map<PedPtr, uint32_t> ids;
     for (const auto& r : ReplicaPeds())
     {
         ids[r.second] = r.first;
     }
     for (int i = -1; i < (int)g->mCount34 && i < 9; i++)
     {
-        Ped* p = i < 0 ? leader : g->mPedList[i];
+        PedPtr p = i < 0 ? leader : g->mPedList[i];
         if (!p)
         {
             continue;
         }
         const uint32_t id = server ? kPedIdBase + p->mId : (ids.count(p) ? ids[p] : 0);
-        Car* car = p->mCar;
+        CarPtr car = p->mCar;
         printf("net: GANG %s tick %u %s %u: states %d/%d objective %d door %d car %s model %d at (%.2f, %.2f) rot %d\n", server ? "server" : "client",
                tick, i < 0 ? "leader" : "member", id, (int)p->mPedState1, (int)p->mPedState2, (int)p->mObjective,
                (int)p->mTargetCarDoor, car ? (car == leader->mCar ? "leader's" : "other") : "none", car ? (int)car->mCarInfoIdx : -1, p->get_cam_x().ToFloat(),
@@ -1061,9 +1034,9 @@ void net::engine::GangLog(bool server)
 
 namespace
 {
-const char* Who(Car* c)
+const char* Who(CarPtr c)
 {
-    Ped* d = c->mDriver;
+    PedPtr d = c->mDriver;
     return !d ? "nobody" : !d->mPlayer ? "a ped" : InGamePed(LocalPlayer()) == d ? "the local player" : "a player";
 }
 } // namespace
@@ -1071,18 +1044,18 @@ const char* Who(Car* c)
 void net::engine::StackLog(bool server)
 {
     static const bool on = getenv("GTA2_NET_STACKLOG") != NULL;
-    static std::set<std::pair<Car*, Car*>> sSeen; // ponytail: printed once per pair, never cleared (a dev log)
+    static std::set<std::pair<CarPtr, CarPtr>> sSeen; // ponytail: printed once per pair, never cleared (a dev log)
     if (!on || !gCar_BC_Pool)
     {
         return;
     }
     const uint32_t tick = (uint32_t)gpRng->get_cur_rng();
-    for (Car* a = gCar_BC_Pool->mPool.mpPrev; a; a = a->mpNext)
+    for (CarPtr a = gCar_BC_Pool->mPool.mpPrev; a; a = a->mpNext)
     {
-        for (Car* b = a->mpNext; b; b = b->mpNext)
+        for (CarPtr b = a->mpNext; b; b = b->mpNext)
         {
-            Sprite* sa = a->mCarSprite;
-            Sprite* sb = b->mCarSprite;
+            SpritePtr sa = a->mCarSprite;
+            SpritePtr sb = b->mCarSprite;
             if (!sa || !sb)
             {
                 continue;
@@ -1114,14 +1087,14 @@ void net::engine::TrainLog(bool server)
     sLast = tick;
     for (int i = 0; i < 10; i++)
     {
-        const Train& t = gPublicTransport_181C->mTrainArray[i];
-        Car* lead = t.mCarriages[0];
-        const Car* last = t.mWagonCount < 11 ? t.mCarriages[t.mWagonCount] : NULL;
+        TrainView t = gPublicTransport_181C->mTrainArray[i];
+        CarPtr lead = t.mCarriages[0];
+        CarPtr last = t.mWagonCount < 11 ? t.mCarriages[t.mWagonCount] : NULL;
         if (t.mAllocState != 2 || !lead || !lead->mCarSprite || !last || !last->mCarSprite)
         {
             continue;
         }
-        const Sprite* s = lead->mCarSprite;
+        SpritePtr s = lead->mCarSprite;
         // Raw Fix16 values: the same text on both ends when the state is (a 32-bit x87 build rounds floats otherwise)
         printf("net: TRAIN %s tick %u: train %d lead model %d (%d, %d, %d) rot %d, last wagon (%d, %d), state %d phase %d wait %d, %s\n",
                server ? "server" : "client", tick, i, (int)lead->mCarInfoIdx, (int)s->mXy.x.mValue, (int)s->mXy.y.mValue,
@@ -1132,7 +1105,7 @@ void net::engine::TrainLog(bool server)
 
 // GTA2_NET_CHECKGRID: a sprite moved off the map (its rows and cells in the collision grid would be past the grid's),
 // what it is and the code that moved it: the first few
-static void SpriteMovedOff(Sprite* sp)
+static void SpriteMovedOff(SpritePtr sp)
 {
     static int sSaid;
     const int32_t kMax = 256 << 14;
@@ -1147,8 +1120,8 @@ static void SpriteMovedOff(Sprite* sp)
            sp->mXy.y.ToFloat(), sp->mZpos.ToFloat());
     if (sp->mSpriteTypeEnum == sprite_types_enum::ped_3 && sp->mCharB4Ptr)
     {
-        Char* c = sp->mCharB4Ptr;
-        Ped* p = c->mpPed;
+        CharPtr c = sp->mCharB4Ptr;
+        PedPtr p = c->mpPed;
         uint32_t id = 0;
         for (const auto& r : ReplicaPeds())
         {
@@ -1189,35 +1162,35 @@ void LogSampleStart(const void*)
 {
     // ProcessActiveQueues starts a sample on the first channel not playing, and marks it after the start
     int ch = -1;
-    for (int i = 0; i < gSound_obj.mnActiveSamples && ch < 0; i++)
+    for (int i = 0; i < gSound_obj->mnActiveSamples && ch < 0; i++)
     {
-        ch = gSound_obj.mActiveSamples[i].mbIsBeingPlayed ? -1 : i;
+        ch = gSound_obj->mActiveSamples[i].mbIsBeingPlayed ? -1 : i;
     }
     if (ch < 0)
     {
         return;
     }
-    const sound_0x68& a = gSound_obj.mActiveSamples[ch];
+    sound_0x68View a = gSound_obj->mActiveSamples[ch];
     const int ent = a.mEntityIndex;
-    const SoundObject* o = ent >= 0 && ent < 1020 && gSound_obj.mAudioEntities[ent].mbUsed ? gSound_obj.mAudioEntities[ent].mpObj : NULL;
+    const SoundObject* o = ent >= 0 && ent < 1020 && gSound_obj->mAudioEntities[ent].mbUsed ? gSound_obj->mAudioEntities[ent].mpObj : NULL;
     char src[48] = "?";
     if (o && o->mObjectType == SoundObjectTypeEnum::Weapon_30_7 && o->mpAny.pWeapon_30)
     {
-        const Weapon* w = o->mpAny.pWeapon_30;
+        WeaponPtr w = o->mpAny.pWeapon_30;
         snprintf(src, sizeof(src), "weapon%d/p%d", w->mWeaponType, w->mpPed && w->mpPed->mPlayer ? w->mpPed->mPlayer->mPlayerIdx : -1);
     }
     else if (o && o->mObjectType == SoundObjectTypeEnum::Sprite_1 && o->mpAny.pSprite)
     {
-        Sprite* s = o->mpAny.pSprite;
-        if (Car* c = s->AsCar())
+        SpritePtr s = o->mpAny.pSprite;
+        if (CarPtr c = s->AsCar())
         {
             snprintf(src, sizeof(src), "car%d/p%d", c->mCarInfoIdx, c->mDriver && c->mDriver->mPlayer ? c->mDriver->mPlayer->mPlayerIdx : -1);
         }
-        else if (Char* c = s->AsCharB4())
+        else if (CharPtr c = s->AsCharB4())
         {
             snprintf(src, sizeof(src), "ped/p%d", c->mpPed && c->mpPed->mPlayer ? c->mpPed->mPlayer->mPlayerIdx : -1);
         }
-        else if (Object* obj = s->AsObject2C())
+        else if (ObjectPtr obj = s->AsObject2C())
         {
             snprintf(src, sizeof(src), "obj%d", obj->mModel);
             if (obj->mModel == objects::explosion_113 && obj->mpAny.pExplosion)
@@ -1236,10 +1209,10 @@ void LogSampleStart(const void*)
 
 // A player's death cry: unheard (far, vol0: its distance), queued or not (full, queued: its distance and volume; a
 // resimulated tick's is the sound log's), and how long its channel played (cut, ended: the frames played and the sample's)
-void LogDeathCry(const char* what, s32 a, s32 b, const sound_0x68& q)
+void LogDeathCry(const char* what, s32 a, s32 b, sound_0x68View q)
 {
     printf("cry: tick %u %s %d %d at %d,%d listener %d,%d%s\n", gpRng ? (uint32_t)gpRng->get_cur_rng() : 0, what, (int)a, (int)b,
-           q.mObj.mX.ToInt(), q.mObj.mY.ToInt(), gSound_obj.mListenerX.ToInt(), gSound_obj.mListenerY.ToInt(),
+           q.mObj.mX.ToInt(), q.mObj.mY.ToInt(), gSound_obj->mListenerX.ToInt(), gSound_obj->mListenerY.ToInt(),
            gPortSoundSide ? " resim" : "");
 }
 } // namespace
@@ -1254,15 +1227,15 @@ void net::engine::InstallSfxLog(bool server)
     gPortSampleStartHook = LogSampleStart;
     gPortDeathCryHook = LogDeathCry;
     const int slot = atoi(on);
-    Game* g = gGame_0x40;
-    Player* p = server && g && slot > 0 && slot < (int)g->mNumPlayers ? g->mPlayers[slot] : NULL;
+    GamePtr g = gGame_0x40;
+    PlayerPtr p = server && g && slot > 0 && slot < (int)g->mNumPlayers ? g->mPlayers[slot] : NULL;
     // The game's listener is its user's (slot 0 on a server): its sound object moves to that player, which then sets it
-    Player* user = p ? g->mPlayers[0] : NULL;
+    PlayerPtr user = p ? g->mPlayers[0] : NULL;
     if (user && user->mSoundObj)
     {
         if (p->mSoundObj && p->mSoundObj != user->mSoundObj)
         {
-            gRoot_sound.DestroySoundObj(p->mSoundObj);
+            gRoot_sound->DestroySoundObj(p->mSoundObj);
         }
         p->mSoundObj = user->mSoundObj;
         user->mSoundObj = NULL;
@@ -1288,13 +1261,13 @@ void net::engine::FireLog(bool server)
     }
     sLast = tick;
     const char* end = server ? "server" : "client";
-    std::set<const Object*> onCars;
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    std::set<ObjectPtr> onCars;
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
         std::string types;
-        for (AttachedSprite* a = c->mAttachments.mP18; a; a = a->mpNext)
+        for (AttachedSpritePtr a = c->mAttachments.mP18; a; a = a->mpNext)
         {
-            const Object* o = a->mpSprite ? a->mpSprite->mObject2CPtr : NULL;
+            ObjectPtr o = a->mpSprite ? a->mpSprite->mObject2CPtr : NULL;
             const s32 st = a->mpSprite ? a->mpSprite->GetType() : 0;
             if (o && (st == sprite_types_enum::object_1 || st == sprite_types_enum::code_obj1_4 || st == sprite_types_enum::map_obj_5) &&
                 o->IsFireExplosion() && o->mpAny.pExplosion)
@@ -1316,7 +1289,7 @@ void net::engine::FireLog(bool server)
         for (int i = 0; i < n; i++)
         {
             const bool used = pool ? (gExplosionPool_3D4 && gExplosionPool_3D4->mbUsed[i]) : gExplosionPool_7A8->mbUsed[i];
-            const Explosion& x = pool ? gExplosionPool_3D4->mExplosions[i] : gExplosionPool_7A8->mExplosions[i];
+            ExplosionView x = pool ? gExplosionPool_3D4->mExplosions[i] : gExplosionPool_7A8->mExplosions[i];
             if (!used || !x.IsFireType() || !x.mpObj2C || !x.mpObj2C->mSprite || onCars.count(x.mpObj2C))
             {
                 continue;
@@ -1326,11 +1299,11 @@ void net::engine::FireLog(bool server)
         }
     }
     int burning = 0;
-    for (Ped* p = gPedPool ? gPedPool->mPool.mpPrev : NULL; p; p = p->mpNext)
+    for (PedPtr p = gPedPool ? gPedPool->mPool.mpPrev : NULL; p; p = p->mpNext)
     {
         burning += p->mBf21C.bOnFire;
     }
-    const Ped* me = server ? NULL : InGamePed(LocalPlayer());
+    PedPtr me = server ? NULL : InGamePed(LocalPlayer());
     printf("net: FIRE %s tick %u: peds burning %d, the local player at (%.1f, %.1f)\n", end, tick, burning, me ? me->get_cam_x().ToFloat() : -1.0f,
            me ? me->get_cam_y().ToFloat() : -1.0f);
 }
@@ -1347,8 +1320,8 @@ void net::engine::PoseLog(bool server)
     sLast = tick;
     for (int i = 0; i < PlayerCount(); i++)
     {
-        Ped* ped = InGamePed(i);
-        Char* c = ped ? ped->mGameObject : NULL;
+        PedPtr ped = InGamePed(i);
+        CharPtr c = ped ? ped->mGameObject : NULL;
         if (c && !ped->mCar && !ped->isDead())
         {
             printf("net: POSE %s tick %u: p%d attack %d weapon %d anim %d moving %d\n", server ? "server" : "client", tick, i,
@@ -1370,8 +1343,8 @@ void net::engine::DriveLog(bool server)
     sLast = tick;
     for (int i = 0; i < PlayerCount(); i++)
     {
-        Ped* ped = InGamePed(i);
-        Sprite* s = ped && ped->mCar ? PedSprite(ped) : NULL;
+        PedPtr ped = InGamePed(i);
+        SpritePtr s = ped && ped->mCar ? PedSprite(ped) : NULL;
         if (s)
         {
             printf("net: DRIVE %s tick %u: p%d at (%.3f, %.3f) rot %d\n", server ? "server" : "client", tick, i, s->mXy.x.ToFloat(),
@@ -1393,14 +1366,14 @@ void net::engine::ThrowLog(bool server, uint32_t snap)
     const char* end = server ? "server" : "client";
     for (int i = 0; i < PlayerCount(); i++)
     {
-        Ped* ped = InGamePed(i);
-        Char* c = ped ? ped->mGameObject : NULL;
-        Sprite* s = ped ? PedSprite(ped) : NULL;
+        PedPtr ped = InGamePed(i);
+        CharPtr c = ped ? ped->mGameObject : NULL;
+        SpritePtr s = ped ? PedSprite(ped) : NULL;
         if (!ped || !s || (!ped->mpObj2C && ped->mPedState1 != ped_state_1::immobilized_8 && !ped->isDead() && !ped->mBf21C.bOnFire))
         {
             continue;
         }
-        const Object* o = ped->mpObj2C;
+        ObjectPtr o = ped->mpObj2C;
         int killer = -1;
         for (int j = 0; j < PlayerCount() && ped->mKillerIdTimer > 0; j++)
         {
@@ -1422,7 +1395,7 @@ void net::engine::ThrowLog(bool server, uint32_t snap)
         for (int k = 0; k < n; k++)
         {
             const bool used = pool ? (gExplosionPool_3D4 && gExplosionPool_3D4->mbUsed[k]) : gExplosionPool_7A8->mbUsed[k];
-            const Explosion& x = pool ? gExplosionPool_3D4->mExplosions[k] : gExplosionPool_7A8->mExplosions[k];
+            ExplosionView x = pool ? gExplosionPool_3D4->mExplosions[k] : gExplosionPool_7A8->mExplosions[k];
             if (used && x.mpObj2C && x.mpObj2C->mSprite && x.mTimer >= 97 && x.mTimer <= 100)
             {
                 printf("net: THROW %s tick %u: explosion type %d timer %d owner %d at (%.2f, %.2f, %.2f)\n", end, tick, (int)x.mType,
@@ -1439,8 +1412,8 @@ void net::engine::PedLog(const char* end)
     static uint32_t sLast[2];
     const uint32_t tick = gpRng ? (uint32_t)gpRng->get_cur_rng() : 0;
     const bool live = strcmp(end, "applied") != 0; // a live tick once; an apply each time
-    Ped* watched = on ? InGamePed(atoi(on)) : NULL;
-    const Sprite* w = watched ? PedSprite(watched) : NULL;
+    PedPtr watched = on ? InGamePed(atoi(on)) : NULL;
+    SpritePtr w = watched ? PedSprite(watched) : NULL;
     if (!w || (live && tick == sLast[end[0] == 's']))
     {
         return;
@@ -1449,8 +1422,8 @@ void net::engine::PedLog(const char* end)
     {
         sLast[end[0] == 's'] = tick;
     }
-    auto log = [&](uint32_t id, Ped* p) {
-        const Sprite* s = CharSprite(p);
+    auto log = [&](uint32_t id, PedPtr p) {
+        SpritePtr s = CharSprite(p);
         if (!s || p->mPlayer || !Near(s, w->mXy.x.mValue, w->mXy.y.mValue, 12 << 14))
         {
             return;
@@ -1462,7 +1435,7 @@ void net::engine::PedLog(const char* end)
     };
     if (end[0] == 's')
     {
-        for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+        for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
         {
             log(PedNetId(p), p);
         }
@@ -1478,11 +1451,11 @@ void net::engine::PedLog(const char* end)
 
 namespace
 {
-std::string DeathLogPed(const char* name, Ped* ped)
+std::string DeathLogPed(const char* name, PedPtr ped)
 {
     char buf[200];
-    Char* c = ped ? ped->mGameObject : NULL;
-    Sprite* s = c ? c->mSpritePtr : NULL;
+    CharPtr c = ped ? ped->mGameObject : NULL;
+    SpritePtr s = c ? c->mSpritePtr : NULL;
     if (!ped)
     {
         return "";
@@ -1512,7 +1485,7 @@ void net::engine::DebugDeathLog(bool server)
     // What stood for the player last frame (its ped, then its corpse while the player's, then kept), drawn there
     struct Shown
     {
-        const Sprite* mpSprite;
+        SpritePtr mpSprite;
         s16 mId;
         float mX, mY;
         int mAnim;
@@ -1527,8 +1500,8 @@ void net::engine::DebugDeathLog(bool server)
     const char* end = server ? "server" : "client";
     for (int i = 0; i < PlayerCount() && i < MAX_PLAYERS; i++)
     {
-        Player* p = GetPlayer(i);
-        Ped* ped = p ? p->mPlayerPed : NULL;
+        PlayerPtr p = GetPlayer(i);
+        PedPtr ped = p ? p->mPlayerPed : NULL;
         Shown& last = sShown[i];
         if (!p || !ped || !ped->mGameObject || (!server && i == LocalPlayer()))
         {
@@ -1539,13 +1512,13 @@ void net::engine::DebugDeathLog(bool server)
             ped->mHealth < 100;
         sAfter[i] = odd ? 10 : sAfter[i] - 1;
         // The corpse once there is, then the same sprite after the respawn (kept), else the ped
-        Ped* aux = p->mAuxPed && p->mAuxPed->mGameObject ? p->mAuxPed : NULL;
-        const Sprite* s = aux ? aux->mGameObject->mSpritePtr : NULL;
-        const Char* c = aux ? aux->mGameObject : NULL;
+        PedPtr aux = p->mAuxPed && p->mAuxPed->mGameObject ? p->mAuxPed : NULL;
+        SpritePtr s = aux ? aux->mGameObject->mSpritePtr : NULL;
+        CharPtr c = aux ? aux->mGameObject : NULL;
         bool kept = false;
         if (!s && last.mpSprite && last.mCorpse && last.mpSprite->mInstanceId == last.mId && last.mKeptFrames < 150)
         {
-            for (Ped* q = gPedPool->mPool.mpPrev; q && !c; q = q->mpNext)
+            for (PedPtr q = gPedPool->mPool.mpPrev; q && !c; q = q->mpNext)
             {
                 c = q->mGameObject && q->mGameObject->mSpritePtr == last.mpSprite && q->isDead() ? q->mGameObject : NULL;
             }

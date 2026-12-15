@@ -4,36 +4,17 @@
 #include "world.hpp"
 #include "../core/protocol.hpp"
 #include "dev/dev.hpp"
-#include "port/src/rand/owner.hpp"
-#include "port/src/net_hooks.hpp"
-#include "port/src/rand/state.hpp"
-#include "Source/Camera.hpp"
-#include "Source/Car.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Game.hpp"
-#include "Source/GameSession.hpp"
-#include "Source/Hud.hpp"
-#include "Source/ParticleManager.hpp"
-#include "Source/debug.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/TextTable.hpp"
-#include "Source/TrafficLights.hpp"
-#include "Source/root_sound.hpp"
-#include "Source/voice_line.hpp"
-#include "Source/Weapon.hpp"
-#include "Source/WeaponManager.hpp"
-#include "Source/char.hpp"
-#include "Source/char_anim_state_more.hpp"
-#include "Source/network_data.hpp"
-#include "Source/rng.hpp"
-#include "Source/sprite.hpp"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
 #include <algorithm>
 #include <vector>
+#include "reg2client/rand/owner.hpp"
+#include "reg2client/hooks.hpp"
+#include "reg2client/rand/state.hpp"
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 
 namespace
@@ -67,7 +48,7 @@ struct
     ShownDeath mShown[kShownDeaths];
 } gNetDeaths;
 
-ShownDeath* FindShownDeath(const Ped* ped)
+ShownDeath* FindShownDeath(PedPtr ped)
 {
     for (ShownDeath& d : gNetDeaths.mShown)
     {
@@ -81,9 +62,9 @@ ShownDeath* FindShownDeath(const Ped* ped)
 
 // Dead to the eye as Ped::Kill makes it (its state, cry, corpse's sprite layer, blood); its corpse, dropped weapon, score
 // and the AI's reactions wait for KillNow
-void ShowDeath(Ped* ped)
+void ShowDeath(PedPtr ped)
 {
-    Char* c = ped->mGameObject;
+    CharPtr c = ped->mGameObject;
     if (ped->mBf21C.bOnFire)
     {
         c->mAnimationState = Char_Anim_state::Charred_Corpse_21;
@@ -147,18 +128,18 @@ void ShowBonus(int voice)
     if (!line.empty())
     {
         ShowHudMessage(line.c_str());
-        gRoot_sound.PlayVoice(voice);
+        gRoot_sound->PlayVoice(voice);
         printf("net: the server's bonus for us: %s (voice %d)\n", line.c_str(), voice);
     }
 }
 
 int PlayerIndexOfPed(s32 pedId)
 {
-    Ped* killer = pedId ? gPedManager->PedById(pedId) : NULL;
+    PedPtr killer = pedId ? gPedManager->PedById(pedId) : NULL;
     return killer && killer->mPlayer ? killer->mPlayer->mPlayerIdx : -1;
 }
 
-std::string NarrowName(const Player* p)
+std::string NarrowName(PlayerPtr p)
 {
     std::string n;
     for (int k = 0; k < 16 && p->mPlayerName[k]; k++)
@@ -169,7 +150,7 @@ std::string NarrowName(const Player* p)
 }
 
 // 4 characters a field
-void PackName(const Player* p, net::EntityState& e)
+void PackName(PlayerPtr p, net::EntityState& e)
 {
     for (int k = 0; k < 16 && p->mPlayerName[k]; k++) // what follows the end is stale memory
     {
@@ -178,7 +159,7 @@ void PackName(const Player* p, net::EntityState& e)
 }
 
 // The chat line being typed, as the name: the low byte of each character, 4 a field
-void PackChat(const Player* p, net::EntityState& e)
+void PackChat(PlayerPtr p, net::EntityState& e)
 {
     e.f[kPlayerChatting] = p->mIsChatting != 0;
     for (int k = 0; k < 79 && p->mChatText[k]; k++)
@@ -187,7 +168,7 @@ void PackChat(const Player* p, net::EntityState& e)
     }
 }
 
-void UnpackChat(Player* p, const net::EntityState& e)
+void UnpackChat(PlayerPtr p, const net::EntityState& e)
 {
     s16 text[79];
     int n = 0;
@@ -225,7 +206,7 @@ std::string UnpackName(const net::EntityState& e)
     return name;
 }
 
-void CountDeath(int i, Player* p, Ped* ped)
+void CountDeath(int i, PlayerPtr p, PedPtr ped)
 {
     if (i >= MAX_PLAYERS)
     {
@@ -236,19 +217,19 @@ void CountDeath(int i, Player* p, Ped* ped)
     {
         gDeaths[i]++;
         gDeathEvents[i]++;
-        Ped* killer = ped->mKillerId ? gPedManager->PedById(ped->mKillerId) : NULL;
+        PedPtr killer = ped->mKillerId ? gPedManager->PedById(ped->mKillerId) : NULL;
         gKiller[i] = killer && killer->IsLawEnforcement() ? kKillerLaw : (uint8_t)(PlayerIndexOfPed(ped->mKillerId) + 1);
     }
     gWasDead[i] = dead;
 }
 
 // Weapons and ammo are the server's
-void ApplyWeapons(Player* p, const net::EntityState& e)
+void ApplyWeapons(PlayerPtr p, const net::EntityState& e)
 {
     // A car weapon is its car's (WeaponManager::find): one the server's player has and this game's car lacks (the crate
     // was collected there) is added as collecting it does, else this game never fires it
-    Ped* ped = p->mPlayerPed;
-    Car* car = ped ? ped->mCar : NULL;
+    PedPtr ped = p->mPlayerPed;
+    CarPtr car = ped ? ped->mCar : NULL;
     for (int w = weapon_type::car_bomb; car && car->mDriver == ped && w < kPlayerWeapons; w++)
     {
         if (e.f[kPlayerAmmo0 + w] && !p->mWeapons[w] && !gWeapon_8->find(car, w))
@@ -273,7 +254,7 @@ void ApplyWeapons(Player* p, const net::EntityState& e)
 
 // Power-ups too (one collected here in a prediction the server didn't have ends here), with what they switch on the
 // ped (Player::CollectPowerUp, tick_down_powerups)
-void ApplyPowerUps(Player* p, Ped* ped, const net::EntityState& e)
+void ApplyPowerUps(PlayerPtr p, PedPtr ped, const net::EntityState& e)
 {
     for (int k = 0; k < kPowerUps; k++)
     {
@@ -299,13 +280,13 @@ void ApplyPowerUps(Player* p, Ped* ped, const net::EntityState& e)
 
 // The HUD's notice of a death the server had, as Ped::UpdateStatsForKiller gives it there: by a player, or else
 // a suicide, but none for the police's (a client's own notices are off, gPortServerKillNotices)
-void AnnounceServerKill(Player* victim, int killer)
+void AnnounceServerKill(PlayerPtr victim, int killer)
 {
     if (killer == kKillerLaw)
     {
         return;
     }
-    Player* by = killer ? GetPlayer(killer - 1) : NULL;
+    PlayerPtr by = killer ? GetPlayer(killer - 1) : NULL;
     gPortServerKillNotices = false;
     gHud_2B00->mMpMessage.AnnounceKill(by ? by : victim, victim);
     gPortServerKillNotices = true;
@@ -313,7 +294,7 @@ void AnnounceServerKill(Player* victim, int killer)
 
 // A death the server had and this game hasn't carried out: the game's own death, credited to the killer, where this
 // game has the ped (the server has already respawned it: the next snapshot brings it there). True: carried out now
-bool CarryOutDeath(int i, Player* p, Ped* ped, const net::EntityState& e)
+bool CarryOutDeath(int i, PlayerPtr p, PedPtr ped, const net::EntityState& e)
 {
     if (i >= MAX_PLAYERS)
     {
@@ -351,7 +332,7 @@ bool CarryOutDeath(int i, Player* p, Ped* ped, const net::EntityState& e)
 
 // The car it is going to get into, as the server has it, while it is still on its way (not at the door yet): in a jam
 // the nearest car in front (CarManager::GetNearestFrontVehicle) can be another one here
-void RetargetEntering(Ped* ped, Car* serverTarget, const net::EntityState& e)
+void RetargetEntering(PedPtr ped, CarPtr serverTarget, const net::EntityState& e)
 {
     if (serverTarget && serverTarget->mCarSprite && !ped->mCar && !ped->isDead() && !(e.f[kPlayerState] & kPlayerDead) &&
         ped->get_objective() == objectives_enum::enter_car_as_driver_35 && ped->mTargetObjectiveCar != serverTarget &&
@@ -365,7 +346,7 @@ void RetargetEntering(Ped* ped, Car* serverTarget, const net::EntityState& e)
 // sides have settled (neither halfway into or out of a car, nobody dead) and not counting down to its respawn here
 // (wasted): the ped waits at the restart zone in a plain state, and put into the server's car (respawned there
 // already) its char went, which the respawn reads (Ped::ResetForPlayerRespawn)
-void SettleCar(Player* p, Ped* ped, const net::EntityState& e)
+void SettleCar(PlayerPtr p, PedPtr ped, const net::EntityState& e)
 {
     const bool settled = !(e.f[kPlayerState] & (kPlayerTransition | kPlayerDead)) && !InCarTransition(ped) && !ped->isDead() &&
                          !p->mWastedOrBusted;
@@ -373,7 +354,7 @@ void SettleCar(Player* p, Ped* ped, const net::EntityState& e)
     {
         return;
     }
-    Car* serverCar = RefCar(e.f[kPlayerCar]);
+    CarPtr serverCar = RefCar(e.f[kPlayerCar]);
     if (serverCar && ped->mCar != serverCar)
     {
         const GridCheck check("forcing into a car", serverCar);
@@ -381,7 +362,7 @@ void SettleCar(Player* p, Ped* ped, const net::EntityState& e)
     }
     else if (!e.f[kPlayerCar] && ped->mCar)
     {
-        Car* was = ped->mCar;
+        CarPtr was = ped->mCar;
         const GridCheck check("forcing out of a car", was);
         ForceOutOfCar(ped, Raw(e.f[kPlayerX]), Raw(e.f[kPlayerY]), Raw(e.f[kPlayerZ]), Angle(e.f[kPlayerRot]));
     }
@@ -389,12 +370,12 @@ void SettleCar(Player* p, Ped* ped, const net::EntityState& e)
 
 // Its place: its car's, or its own on foot. True: a jump (its first snapshot, a respawn), which the camera follows at
 // once instead of panning across the map, as PutInGame and the game's respawn place it: the server's is there too
-bool MovePlayer(Ped* ped, const net::EntityState& e)
+bool MovePlayer(PedPtr ped, const net::EntityState& e)
 {
     const Fix16 x = Raw(e.f[kPlayerX]), y = Raw(e.f[kPlayerY]), z = Raw(e.f[kPlayerZ]);
     const Ang16 rot = Angle(e.f[kPlayerRot]);
     const GridCheck check("moving a player", ped->mCar);
-    Sprite* was = PedSprite(ped);
+    SpritePtr was = PedSprite(ped);
     const bool jump = was && (abs(was->mXy.x.mValue - x.mValue) > (8 << 14) || abs(was->mXy.y.mValue - y.mValue) > (8 << 14));
     if (ped->mCar)
     {
@@ -415,14 +396,14 @@ bool MovePlayer(Ped* ped, const net::EntityState& e)
 // The server's player on its way into or out of a car and this game's not: another player's key press came before
 // the ticks this game resimulates, so its ped stood by the car until the server had it inside. Started here from the
 // server's position, as the key starts it (Player::HandleControls)
-void StartTransition(Player* p, Ped* ped, Car* serverTarget, const net::EntityState& e)
+void StartTransition(PlayerPtr p, PedPtr ped, CarPtr serverTarget, const net::EntityState& e)
 {
     if ((e.f[kPlayerState] & (kPlayerTransition | kPlayerDead)) != kPlayerTransition || InCarTransition(ped) || ped->isDead() ||
         p->mWastedOrBusted)
     {
         return;
     }
-    Car* car = ped->mCar;
+    CarPtr car = ped->mCar;
     if (!car && serverTarget && serverTarget->mCarSprite && !(e.f[kPlayerState] & kPlayerLeaving) && ped->mGameObject)
     {
         StartEntering(ped, serverTarget);
@@ -433,7 +414,7 @@ void StartTransition(Player* p, Ped* ped, Car* serverTarget, const net::EntitySt
     }
 }
 // Leaving a car here while the server's is on foot and not leaving (its leave cut short there): over here too
-void EndLeaving(Ped* ped, const net::EntityState& e)
+void EndLeaving(PedPtr ped, const net::EntityState& e)
 {
     if (e.f[kPlayerInCar] || (e.f[kPlayerState] & (kPlayerLeaving | kPlayerDead)) || ped->isDead() || !LeavingCar(ped))
     {
@@ -453,14 +434,14 @@ void EndLeaving(Ped* ped, const net::EntityState& e)
 }
 
 // The cars the snapshot's players sit in (NoteSeats)
-std::vector<Car*> gSeatsThere;
+std::vector<CarPtr> gSeatsThere;
 
 // At the door of a car another player sits in there, this game's jack (its pull predicted or not) the server's isn't
 // getting into any more: called off, the victim put back in its seat by its own SettleCar
-void CancelJack(Ped* ped, const net::EntityState& e)
+void CancelJack(PedPtr ped, const net::EntityState& e)
 {
-    Char* c = ped->mGameObject;
-    Car* car = c ? c->mTargetCar : NULL;
+    CharPtr c = ped->mGameObject;
+    CarPtr car = c ? c->mTargetCar : NULL;
     if ((e.f[kPlayerState] & (kPlayerTransition | kPlayerDead)) || ped->mCar || !car || ped->isDead() ||
         (c->mAnimationState != Char_Anim_state::Entering_Car_6 && c->mAnimationState != Char_Anim_state::Carjacking_9) ||
         RefCar(e.f[kPlayerCar]) == car || std::find(gSeatsThere.begin(), gSeatsThere.end(), car) == gSeatsThere.end())
@@ -475,9 +456,9 @@ void CancelJack(Ped* ped, const net::EntityState& e)
 
 void net::engine::CapturePlayer(int i, Snapshot& out)
 {
-    Player* p = GetPlayer(i);
-    Ped* ped = InGamePed(i); // slots out of the game aren't sent
-    Sprite* s = ped ? PedSprite(ped) : NULL;
+    PlayerPtr p = GetPlayer(i);
+    PedPtr ped = InGamePed(i); // slots out of the game aren't sent
+    SpritePtr s = ped ? PedSprite(ped) : NULL;
     if (!s)
     {
         return;
@@ -495,8 +476,8 @@ void net::engine::CapturePlayer(int i, Snapshot& out)
     e.f[kPlayerBonus] = i < MAX_PLAYERS ? gBonusCount[i] << 4 | gBonusVoice[i] : 0;
     e.f[kPlayerKiller] = i < MAX_PLAYERS ? gKiller[i] : 0;
     e.f[kPlayerWeapon] = p->mCurrWeaponIdx + 1;
-    e.f[kPlayerFrags] = gGameSession.mFragsList[i];
-    e.f[kPlayerPoints] = gGameSession.mPointsList[i];
+    e.f[kPlayerFrags] = gGameSession->mFragsList[i];
+    e.f[kPlayerPoints] = gGameSession->mPointsList[i];
     for (int w = 0; w < kPlayerWeapons; w++)
     {
         e.f[kPlayerAmmo0 + w] = p->mWeapons[w] ? p->mWeapons[w]->mAmmo : 0;
@@ -515,7 +496,7 @@ void net::engine::CapturePlayer(int i, Snapshot& out)
         e.f[kPlayerPowerUp + k] = p->mPowerUpTimers[k];
     }
     e.f[kPlayerInvulnerable] = ped->mInvulnerability;
-    const Weapon* weapon = p->GetCurrPlayerWeapon();
+    WeaponPtr weapon = p->GetCurrPlayerWeapon();
     e.f[kPlayerReload] = weapon ? weapon->mReloadTimer : 0;
     CapturePhases(ped, e, kPlayerPhase);
     out.entities.push_back(e);
@@ -550,7 +531,7 @@ void net::engine::NoteSeats(const Snapshot& snap)
     gSeatsThere.clear();
     for (const EntityState& e : snap.entities)
     {
-        Car* car = e.type == kEntityPlayer && e.f[kPlayerInCar] ? RefCar(e.f[kPlayerCar]) : NULL;
+        CarPtr car = e.type == kEntityPlayer && e.f[kPlayerInCar] ? RefCar(e.f[kPlayerCar]) : NULL;
         if (car)
         {
             gSeatsThere.push_back(car);
@@ -561,7 +542,7 @@ void net::engine::NoteSeats(const Snapshot& snap)
 // Again once the snapshot's cars are here (ApplyCarsAndPeds): a car new to this game wasn't when its player was applied
 void net::engine::SettlePlayerCar(const EntityState& e)
 {
-    Player* p = GetPlayer((int)e.id - 1);
+    PlayerPtr p = GetPlayer((int)e.id - 1);
     if (p && p->mPlayerPed)
     {
         SettleCar(p, p->mPlayerPed, e);
@@ -571,8 +552,8 @@ void net::engine::SettlePlayerCar(const EntityState& e)
 bool net::engine::ApplyPlayer(const EntityState& e)
 {
     const int i = (int)e.id - 1;
-    Player* p = GetPlayer(i);
-    Ped* ped = p ? p->mPlayerPed : NULL;
+    PlayerPtr p = GetPlayer(i);
+    PedPtr ped = p ? p->mPlayerPed : NULL;
     if (!ped)
     {
         return false;
@@ -586,7 +567,7 @@ bool net::engine::ApplyPlayer(const EntityState& e)
     ApplyPowerUps(p, ped, e);
     ped->mInvulnerability = (u16)e.f[kPlayerInvulnerable];
     // A guessed fire doesn't use the weapon (ClientPedMayFire): the server's timer keeps another player's shots on its ticks
-    if (Weapon* weapon = p->GetCurrPlayerWeapon())
+    if (WeaponPtr weapon = p->GetCurrPlayerWeapon())
     {
         weapon->mReloadTimer = (u8)e.f[kPlayerReload];
     }
@@ -627,7 +608,7 @@ bool net::engine::ApplyPlayer(const EntityState& e)
     }
     EndLeaving(ped, e);
     CancelJack(ped, e);
-    Car* serverTarget = RefCar(e.f[kPlayerTarget]);
+    CarPtr serverTarget = RefCar(e.f[kPlayerTarget]);
     RetargetEntering(ped, serverTarget, e);
     SettleCar(p, ped, e);
     // Pulled out here ahead of the server's jack: where the pull put it, not in the seat the server's still has
@@ -648,9 +629,9 @@ void net::engine::ApplyScores(const Snapshot& snap)
         const int i = (int)e.id - 1;
         if (e.type == kEntityPlayer && i >= 0 && i < MAX_PLAYERS)
         {
-            gGameSession.mFragsList[i] = (s16)e.f[kPlayerFrags];
-            gGameSession.mPointsList[i] = e.f[kPlayerPoints];
-            if (Player* p = GetPlayer(i)) // the HUD's money, frags and multiplier: the server's, as the scores
+            gGameSession->mFragsList[i] = (s16)e.f[kPlayerFrags];
+            gGameSession->mPointsList[i] = e.f[kPlayerPoints];
+            if (PlayerPtr p = GetPlayer(i)) // the HUD's money, frags and multiplier: the server's, as the scores
             {
                 p->mScores.SetMoney(e.f[kPlayerMoney]);
                 p->mScores.mMultiplayerFrags.SetValueClamped(e.f[kPlayerFrags]); // the HUD's own copy
@@ -666,9 +647,9 @@ void net::engine::NetDeaths_Memory(unsigned char** ppAddr, size_t* pSize)
     *pSize = sizeof(gNetDeaths);
 }
 
-void net::engine::KillCredited(Ped* ped, int killerSlot)
+void net::engine::KillCredited(PedPtr ped, int killerSlot)
 {
-    Player* killer = GetPlayer(killerSlot);
+    PlayerPtr killer = GetPlayer(killerSlot);
     ped->mKillerId = killer && killer->mPlayerPed ? killer->mPlayerPed->mId : 0;
     ped->mInvulnerability = 0;
     KillNow(ped);
@@ -681,14 +662,14 @@ bool gServerDeath; // in KillNow
 
 int net::engine::gDeathsHeld;
 
-int net::engine::ShownDeathAge(const Ped* ped)
+int net::engine::ShownDeathAge(PedPtr ped)
 {
     const ShownDeath* d = ped->isDead() ? FindShownDeath(ped) : NULL;
     const int32_t age = d ? (int32_t)(gpRng->get_cur_rng() - d->mCycle) : -1;
     return d && age < 0 ? 0 : age;
 }
 
-void net::engine::ForgetShownDeath(const Ped* ped)
+void net::engine::ForgetShownDeath(PedPtr ped)
 {
     if (ShownDeath* d = FindShownDeath(ped))
     {
@@ -696,11 +677,11 @@ void net::engine::ForgetShownDeath(const Ped* ped)
     }
 }
 
-void net::engine::KillNow(Ped* ped)
+void net::engine::KillNow(PedPtr ped)
 {
     // Electrocuted or sinking to its death, it ends as the game ends them (Char::UpdateImmobilized): a charred corpse, a
     // sunk one, neither dropping its weapon
-    Char* c = ped->mGameObject;
+    CharPtr c = ped->mGameObject;
     const int32_t phase = PhaseOf(ped);
     if (phase == kPhaseShocked || phase == kPhaseSinking)
     {
@@ -712,7 +693,7 @@ void net::engine::KillNow(Ped* ped)
         ped->mPedState2 = ped_state_2::ped2_walking_0;
         if (ped->mPlayer)
         {
-            gRoot_sound.PlayVoice(voice_line::shocking_25);
+            gRoot_sound->PlayVoice(voice_line::shocking_25);
             ped->mPlayer->SetDeathType(4);
         }
     }
@@ -758,7 +739,7 @@ void net::engine::KillNow(Ped* ped)
     }
 }
 
-bool net::engine::ClientPedMayDie(Ped* ped)
+bool net::engine::ClientPedMayDie(PedPtr ped)
 {
     if (gServerDeath || ped->mCar || !ped->mGameObject || ped->isDead() || !IsServerPed(ped))
     {
@@ -788,9 +769,9 @@ bool net::engine::ClientPedMayDie(Ped* ped)
     return false;
 }
 
-bool net::engine::ClientCharSolid(const Char* c)
+bool net::engine::ClientCharSolid(CharPtr c)
 {
-    const Player* p = c->mpPed ? c->mpPed->mPlayer : NULL;
+    PlayerPtr p = c->mpPed ? c->mpPed->mPlayer : NULL;
     return !p || p->mPlayerIdx >= MAX_PLAYERS || !gNetDeaths.mHeld[p->mPlayerIdx] || c->mpPed->mCar;
 }
 
@@ -805,7 +786,7 @@ void net::engine::SetFireGuessed(int player, bool guessed)
     gFireGuessed = guessed ? gFireGuessed | bit : gFireGuessed & ~bit;
 }
 
-bool net::engine::ClientPedMayFire(Ped* ped)
+bool net::engine::ClientPedMayFire(PedPtr ped)
 {
     const int i = ped->mPlayer ? ped->mPlayer->mPlayerIdx : -1;
     return i < 0 || i >= 32 || !(gFireGuessed >> i & 1);
@@ -816,7 +797,7 @@ bool net::engine::InServerDeath()
     return gServerDeath;
 }
 
-void net::engine::SnapCamera(Player* p)
+void net::engine::SnapCamera(PlayerPtr p)
 {
     p->mGameCamera.UpdateFollowPedCamera(p->mPlayerPed);
     p->mGameCamera.CommitPendingTarget();
@@ -906,8 +887,8 @@ int net::engine::PlayerDeaths(const EntityState& e)
 
 bool net::engine::PlayerPose(int player, float* pX, float* pY, float* pZ, int* pRot)
 {
-    Player* p = GetPlayer(player);
-    Sprite* s = p && p->mPlayerPed ? PedSprite(p->mPlayerPed) : NULL;
+    PlayerPtr p = GetPlayer(player);
+    SpritePtr s = p && p->mPlayerPed ? PedSprite(p->mPlayerPed) : NULL;
     if (!s)
     {
         return false;
@@ -926,18 +907,18 @@ bool net::engine::PlayerPosition(int player, float* pX, float* pY)
     return PlayerPose(player, pX, pY, &z, &rot);
 }
 
-Ped* net::engine::ViewedPed(Player* p)
+PedPtr net::engine::ViewedPed(PlayerPtr p)
 {
     return p->mCameraMode == 2 && p->mAuxPed ? DeathViewPed(p, p->mAuxPed) : p->mPlayerPed;
 }
 
-void net::engine::SpawnKit(Player* p)
+void net::engine::SpawnKit(PlayerPtr p)
 {
     p->AddWeaponWithAmmo(weapon_type::smg, 50);
     p->mPowerUpTimers[power_up_indices::Armor_3] = 10; // Player::CollectPowerUp's
 }
 
-s32 net::engine::KillCamTicks(Player* p, Player* killer)
+s32 net::engine::KillCamTicks(PlayerPtr p, PlayerPtr killer)
 {
     const bool cam = killer && killer != p && p->get_idx() < MAX_PLAYERS && killer->get_idx() < MAX_PLAYERS;
     if (p->get_idx() < MAX_PLAYERS)
@@ -948,23 +929,23 @@ s32 net::engine::KillCamTicks(Player* p, Player* killer)
 }
 
 // The killer's own view, not its kill cam: its corpse when it died meanwhile
-Ped* net::engine::DeathViewPed(Player* p, Ped* auxPed, bool coming)
+PedPtr net::engine::DeathViewPed(PlayerPtr p, PedPtr auxPed, bool coming)
 {
     const int killer = p->get_idx() < MAX_PLAYERS ? gKillCamKiller[p->get_idx()] : 0;
     const bool on = !p->mBusted && p->mWastedOrBusted && (coming || p->mDeathCountdown <= kKillCamTicks);
-    Player* k = killer && on ? GetPlayer(killer - 1) : NULL;
-    Ped* ped = k ? (k->mCameraMode == 2 && k->mAuxPed ? k->mAuxPed : k->mPlayerPed) : NULL;
+    PlayerPtr k = killer && on ? GetPlayer(killer - 1) : NULL;
+    PedPtr ped = k ? (k->mCameraMode == 2 && k->mAuxPed ? k->mAuxPed : k->mPlayerPed) : NULL;
     return ped && PedSprite(ped) ? ped : auxPed;
 }
 
 // In the kill cam, a change of the ped followed (its start, the killer's respawn, a killer gone) cuts to one out of the
 // view: the camera's own follow would cross the map slowly, through what no snapshot carries
-Ped* net::engine::DeathCamera(Player* p, Ped* auxPed)
+PedPtr net::engine::DeathCamera(PlayerPtr p, PedPtr auxPed)
 {
-    Ped* ped = DeathViewPed(p, auxPed);
-    Camera& c = p->mAuxGameCamera;
+    PedPtr ped = DeathViewPed(p, auxPed);
+    CameraView c = p->mAuxGameCamera;
     const bool killCam = p->mWastedOrBusted && !p->mBusted && p->mDeathCountdown <= kKillCamTicks;
-    const Sprite* s = killCam && ped != c.GetFollowedPed() ? PedSprite(ped) : NULL;
+    SpritePtr s = killCam && ped != c.GetFollowedPed() ? PedSprite(ped) : NULL;
     if (s)
     {
         const float dx = s->mXy.x.ToFloat() - c.mCurPos.mX.ToFloat(), dy = s->mXy.y.ToFloat() - c.mCurPos.mY.ToFloat();
@@ -995,12 +976,12 @@ void net::engine::KillCam_Memory(unsigned char** ppAddr, size_t* pSize)
 net::engine::Foci net::engine::PlayerFoci(int player)
 {
     Foci f;
-    Player* p = GetPlayer(player);
-    Ped* const viewed = p ? ViewedPed(p) : NULL;
-    Ped* const peds[3] = {viewed, viewed && p->mCameraMode == 2 ? DeathViewPed(p, NULL, true) : NULL, p ? p->mPlayerPed : NULL};
+    PlayerPtr p = GetPlayer(player);
+    PedPtr const viewed = p ? ViewedPed(p) : NULL;
+    PedPtr const peds[3] = {viewed, viewed && p->mCameraMode == 2 ? DeathViewPed(p, NULL, true) : NULL, p ? p->mPlayerPed : NULL};
     for (int k = 0; k < 3; k++)
     {
-        Sprite* s = peds[k] && (k == 0 || (peds[k] != peds[0] && (k < 2 || peds[k] != peds[1]))) ? PedSprite(peds[k]) : NULL;
+        SpritePtr s = peds[k] && (k == 0 || (peds[k] != peds[0] && (k < 2 || peds[k] != peds[1]))) ? PedSprite(peds[k]) : NULL;
         if (s)
         {
             f.x[f.count] = s->mXy.x.ToFloat();
@@ -1013,23 +994,23 @@ net::engine::Foci net::engine::PlayerFoci(int player)
 
 bool net::engine::PlayerWasted(int player)
 {
-    Player* p = GetPlayer(player);
+    PlayerPtr p = GetPlayer(player);
     return p && p->mWastedOrBusted;
 }
 
 bool net::engine::PlayerInCar(int player)
 {
-    Ped* ped = InGamePed(player);
+    PedPtr ped = InGamePed(player);
     return ped && ped->mCar;
 }
 
 std::string net::engine::PlayerName(int slot)
 {
-    Player* p = GetPlayer(slot);
+    PlayerPtr p = GetPlayer(slot);
     return p ? NarrowName(p) : std::string();
 }
 
-bool net::engine::PlayerDyingThere(const Ped* ped)
+bool net::engine::PlayerDyingThere(PedPtr ped)
 {
     const int i = ped->mPlayer ? ped->mPlayer->mPlayerIdx : -1;
     return i >= 0 && i < MAX_PLAYERS && gDyingThere[i];
@@ -1056,7 +1037,7 @@ void net::engine::ResetDeathEvents()
     gBonusSeen = -1;
 }
 
-bool net::engine::ScoreBonus(Player* p, s32 voice)
+bool net::engine::ScoreBonus(PlayerPtr p, s32 voice)
 {
     const int i = p->mPlayerIdx;
     if (!gPortServerKillAwards && i >= 0 && i < MAX_PLAYERS && voice > 0 && voice < kBonusVoices)
@@ -1070,7 +1051,7 @@ bool net::engine::ScoreBonus(Player* p, s32 voice)
 net::engine::LocalChat net::engine::TakeLocalChat()
 {
     LocalChat c;
-    if (Player* p = GetPlayer(LocalPlayer()))
+    if (PlayerPtr p = GetPlayer(LocalPlayer()))
     {
         c.chatting = p->mIsChatting;
         c.length = p->mChatTextIdx;
@@ -1081,7 +1062,7 @@ net::engine::LocalChat net::engine::TakeLocalChat()
 
 void net::engine::PutLocalChat(const LocalChat& c)
 {
-    if (Player* p = GetPlayer(LocalPlayer()))
+    if (PlayerPtr p = GetPlayer(LocalPlayer()))
     {
         p->mIsChatting = c.chatting;
         p->mChatTextIdx = c.length;
@@ -1091,7 +1072,7 @@ void net::engine::PutLocalChat(const LocalChat& c)
 
 void net::engine::SetPlayerName(int slot, const char* name)
 {
-    Player* p = GetPlayer(slot);
+    PlayerPtr p = GetPlayer(slot);
     if (!p)
     {
         return;
@@ -1102,5 +1083,5 @@ void net::engine::SetPlayerName(int slot, const char* name)
         p->mPlayerName[k] = (wchar_t)(unsigned char)name[k];
     }
     p->mPlayerName[k] = 0;
-    gGameSession.SetPlayerName((u16)slot, p->mPlayerName); // as Player.cpp sets it up
+    gGameSession->SetPlayerName((u16)slot, p->mPlayerName); // as Player.cpp sets it up
 }

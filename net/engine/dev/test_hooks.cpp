@@ -2,33 +2,20 @@
 // wanted level, a power-up, a car or a train at a given tick (GTA2_NET_TEST*, run by the server's test hooks, port/net/dev).
 #include "../internal.hpp"
 #include "dev.hpp"
-#include "Source/Car.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/char.hpp"
-#include "Source/Game.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/PublicTransport.hpp"
-#include "Source/Weapon.hpp"
-#include "Source/WeaponManager.hpp"
-#include "Source/map_0x370.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/explosion_type.hpp"
-#include "Source/sprite.hpp"
-#include "Source/rng.hpp"
-#include "port/src/net_hooks.hpp"
-#include "port/src/rand/owner.hpp"
-#include "Source/PedRefTable.hpp"
 #include <algorithm>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
 #include <vector>
+#include "reg2client/game.hpp"
+#include "reg2client/hooks.hpp"
+#include "reg2client/rand/owner.hpp"
+using namespace reg2client;
 
 void net::engine::DebugKill(int victim, int killer)
 {
-    Ped* ped = InGamePed(victim);
+    PedPtr ped = InGamePed(victim);
     if (ped && !ped->isDead())
     {
         KillCredited(ped, killer);
@@ -37,7 +24,7 @@ void net::engine::DebugKill(int victim, int killer)
 
 void net::engine::DebugWanted(int player, int points)
 {
-    Ped* ped = InGamePed(player);
+    PedPtr ped = InGamePed(player);
     if (ped && !ped->isDead() && ped->mWantedPoints < points)
     {
         ped->mWantedPoints = (s16)points;
@@ -46,7 +33,7 @@ void net::engine::DebugWanted(int player, int points)
 
 void net::engine::DebugPowerUp(int player, int powerUp)
 {
-    Player* p = GetPlayer(player);
+    PlayerPtr p = GetPlayer(player);
     if (p && InGamePed(player) && powerUp >= 0 && powerUp < kPowerUps)
     {
         p->CollectPowerUp(powerUp);
@@ -57,7 +44,7 @@ void net::engine::DebugCar(int player, int model)
 {
     const int damage = model / 1000 * 1000; // model + 1000 * n: the car damaged by n * 1000 (16000: on fire, 25000: burning)
     model %= 1000;
-    Ped* ped = InGamePed(player);
+    PedPtr ped = InGamePed(player);
     if (!CarModelWrecks(model))
     {
         printf("net: test car model %d has no wreck: not spawned\n", model);
@@ -76,7 +63,7 @@ void net::engine::DebugCar(int player, int model)
             gCarManager_6C->SpawnCabAndTrailer(ped->get_cam_x() + off, ped->get_cam_y(), 0, model, car_model_enum::TRUKCONT);
             return;
         }
-        Car* car = gCarManager_6C->SpawnCarAt(ped->get_cam_x() + off, ped->get_cam_y(), ped->get_cam_z(), 0, model, scale);
+        CarPtr car = gCarManager_6C->SpawnCarAt(ped->get_cam_x() + off, ped->get_cam_y(), ped->get_cam_z(), 0, model, scale);
         if (car)
         {
             car->IncrementCarStats(car_kind::recycled_1);
@@ -90,10 +77,10 @@ void net::engine::DebugCar(int player, int model)
 
 void net::engine::DebugTrain(int player, int train)
 {
-    Player* p = GetPlayer(player);
-    Ped* ped = InGamePed(player);
+    PlayerPtr p = GetPlayer(player);
+    PedPtr ped = InGamePed(player);
     const int i = train % 10;
-    Train* t = gPublicTransport_181C && train >= 0 && train < 30 ? &gPublicTransport_181C->mTrainArray[i] : NULL;
+    TrainPtr t = gPublicTransport_181C && train >= 0 && train < 30 ? &gPublicTransport_181C->mTrainArray[i] : NULL;
     if (!t || t->mAllocState != 2 || !t->mCarriages[0] || !t->mCarriages[0]->mDriver)
     {
         return;
@@ -139,8 +126,8 @@ void net::engine::DebugTrain(int player, int train)
 
 void net::engine::DebugArm(int player, int weapon, int ammo)
 {
-    Player* p = GetPlayer(player);
-    Ped* ped = p ? InGamePed(player) : NULL;
+    PlayerPtr p = GetPlayer(player);
+    PedPtr ped = p ? InGamePed(player) : NULL;
     if (ped && weapon >= weapon_type::car_bomb && weapon < kPlayerWeapons && ped->mCar && ped->mCar->mDriver == ped &&
         !gWeapon_8->find(ped->mCar, weapon))
     {
@@ -154,13 +141,13 @@ void net::engine::DebugArm(int player, int weapon, int ammo)
 
 void net::engine::DebugPatients(int player, int count, int fromBlocks)
 {
-    Ped* ped = InGamePed(player);
+    PedPtr ped = InGamePed(player);
     if (!ped)
     {
         return;
     }
-    std::vector<std::pair<s32, Ped*>> candidates;
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    std::vector<std::pair<s32, PedPtr>> candidates;
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         if (!p->mPlayer && !p->mCar && p->mGameObject && !p->isDead() && !p->IsOnFire())
         {
@@ -171,7 +158,7 @@ void net::engine::DebugPatients(int player, int count, int fromBlocks)
             }
         }
     }
-    std::sort(candidates.begin(), candidates.end(), [](const std::pair<s32, Ped*>& a, const std::pair<s32, Ped*>& b) { return a.first < b.first; });
+    std::sort(candidates.begin(), candidates.end(), [](const std::pair<s32, PedPtr>& a, const std::pair<s32, PedPtr>& b) { return a.first < b.first; });
     for (int i = 0; i < count && i < (int)candidates.size(); i++)
     {
         candidates[i].second->SetOnFire();
@@ -180,7 +167,7 @@ void net::engine::DebugPatients(int player, int count, int fromBlocks)
 
 void net::engine::DebugStreak(int player)
 {
-    Player* p = GetPlayer(player);
+    PlayerPtr p = GetPlayer(player);
     if (p && InGamePed(player))
     {
         p->mScores.mExecutionCount = 20; // its next PlayerScoreTracker::Service gives the bonus
@@ -189,8 +176,8 @@ void net::engine::DebugStreak(int player)
 
 void net::engine::DebugBlast(int player, int tenths)
 {
-    Ped* ped = InGamePed(player);
-    Sprite* s = ped ? PedSprite(ped) : NULL;
+    PedPtr ped = InGamePed(player);
+    SpritePtr s = ped ? PedSprite(ped) : NULL;
     // None on a player just respawned: invulnerable, it would walk into the blast again and again, which no client has
     if (s && ped->mInvulnerability <= 0)
     {
@@ -201,7 +188,7 @@ void net::engine::DebugBlast(int player, int tenths)
 
 void net::engine::DebugFire(int player)
 {
-    if (Ped* ped = InGamePed(player))
+    if (PedPtr ped = InGamePed(player))
     {
         ped->SetOnFire();
     }
@@ -210,7 +197,7 @@ void net::engine::DebugFire(int player)
 namespace
 {
 // Drowned (0), electrocuted (1) or knocked down (2), as the game starts them
-void StartPhase(Ped* ped, int what)
+void StartPhase(PedPtr ped, int what)
 {
     if (!ped || !ped->mGameObject || ped->mCar || ped->isDead() || ped->mPedState1 == ped_state_1::immobilized_8)
     {
@@ -226,11 +213,11 @@ void StartPhase(Ped* ped, int what)
     ped->SetStateInitPending();
 }
 
-Ped* NearestAmbient(Ped* to)
+PedPtr NearestAmbient(PedPtr to)
 {
-    Ped* best = NULL;
+    PedPtr best = NULL;
     s32 bestD = 10 << 14;
-    for (Ped* p = gPedPool->mPool.mpPrev; to && p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; to && p; p = p->mpNext)
     {
         if (!p->mPlayer && !p->mCar && p->mGameObject && !p->isDead() && p->mPedState1 != ped_state_1::immobilized_8)
         {
@@ -248,9 +235,9 @@ Ped* NearestAmbient(Ped* to)
 // a client predicts both pulls at once, the first to be cancelled
 int gPullAsks;
 bool gNeverPull;
-Ped* sVictim;
-Car* sCode2Car;
-bool HeldPull(Ped* victim)
+PedPtr sVictim;
+CarPtr sCode2Car;
+bool HeldPull(PedPtr victim)
 {
     if (victim != sVictim)
     {
@@ -262,15 +249,15 @@ bool HeldPull(Ped* victim)
 
 void net::engine::DebugPhase(int player, int what)
 {
-    Ped* ped = InGamePed(player);
+    PedPtr ped = InGamePed(player);
     if (!ped)
     {
         return;
     }
     if (what >= 10)
     {
-        Ped* p = NearestAmbient(ped);
-        Sprite* s = p ? CharSprite(p) : NULL;
+        PedPtr p = NearestAmbient(ped);
+        SpritePtr s = p ? CharSprite(p) : NULL;
         if (!s)
         {
             return;
@@ -302,7 +289,7 @@ void net::engine::DebugPhase(int player, int what)
     {
         Fix16 scale;
         scale.mValue = 0x4000;
-        Car* car = gCarManager_6C->SpawnCarAt(ped->get_cam_x() + Fix16(2 << 14, 0), ped->get_cam_y(), ped->get_cam_z(), 0, car_model_enum::MERC, scale);
+        CarPtr car = gCarManager_6C->SpawnCarAt(ped->get_cam_x() + Fix16(2 << 14, 0), ped->get_cam_y(), ped->get_cam_z(), 0, car_model_enum::MERC, scale);
         if (car)
         {
             car->IncrementCarStats(car_kind::recycled_1);
@@ -316,11 +303,11 @@ void net::engine::DebugPhase(int player, int what)
     }
     else if (what == 3 && ped->mCar && ped->mCar->mCarSprite)
     {
-        const Sprite* cs = ped->mCar->mCarSprite;
+        SpritePtr cs = ped->mCar->mCarSprite;
         StartPulledOut(ped, ped->mCar, 0, cs->mXy.x + Fix16(1), cs->mXy.y, cs->mZpos);
     }
     // Code 4: tried at several ticks, the jacker sent again while its victim still sits in the car made for it
-    static Car* sCar;
+    static CarPtr sCar;
     if (what != 4 || ped->isDead() || !gCarManager_6C)
     {
         return;
@@ -338,7 +325,7 @@ void net::engine::DebugPhase(int player, int what)
     }
     if (ped->mCar && ped->mCar->mCarSprite && ped->mCar->mDriver == ped && ped->mCar != sCar)
     {
-        const Sprite* cs = ped->mCar->mCarSprite;
+        SpritePtr cs = ped->mCar->mCarSprite;
         ForceOutOfCar(ped, cs->mXy.x + Fix16(1), cs->mXy.y, cs->mZpos, cs->mRotation); // on foot for the next try
         return;
     }
@@ -366,7 +353,7 @@ void net::engine::DebugPhase(int player, int what)
     }
     for (int i = PlayerCount() - 1; i >= 0; i--) // the last first: player 0 has the test blasts at its feet
     {
-        Ped* victim = InGamePed(i);
+        PedPtr victim = InGamePed(i);
         if (victim && victim != ped && !victim->mCar && victim->mGameObject && !victim->isDead())
         {
             Fix16 scale;
@@ -374,7 +361,7 @@ void net::engine::DebugPhase(int player, int what)
             // Its car of code 2 when still there and empty: one made where it stands has both doors blocked, a wall and that car
             const bool parked = sCode2Car && sCode2Car->mCarSprite && !sCode2Car->mDriver;
             const Fix16 z = parked ? sCode2Car->mCarSprite->mZpos : victim->get_cam_z(); // on its ground
-            Car* car = parked ? sCode2Car : gCarManager_6C->SpawnCarAt(victim->get_cam_x(), victim->get_cam_y(), z, 0, car_model_enum::MERC, scale);
+            CarPtr car = parked ? sCode2Car : gCarManager_6C->SpawnCarAt(victim->get_cam_x(), victim->get_cam_y(), z, 0, car_model_enum::MERC, scale);
             if (car)
             {
                 printf("net: test phase 4: player %d jacks player %d\n", player, i);
@@ -408,7 +395,7 @@ void net::engine::DebugLocalPhase()
         int what = 0;
         if (sscanf(k, "%u:%d", &t, &what) == 2 && t == tick && what == 3)
         {
-            if (Ped* p = NearestAmbient(InGamePed(LocalPlayer())))
+            if (PedPtr p = NearestAmbient(InGamePed(LocalPlayer())))
             {
                 printf("net: test local death of ped at tick %u\n", tick);
                 p->Kill();
@@ -423,8 +410,8 @@ void net::engine::DebugLocalPhase()
 
 void net::engine::DebugShot(int player, int model)
 {
-    Ped* ped = InGamePed(player);
-    Sprite* s = ped ? PedSprite(ped) : NULL;
+    PedPtr ped = InGamePed(player);
+    SpritePtr s = ped ? PedSprite(ped) : NULL;
     if (!s || (model != objects::rocket_bullet_128 && model != objects::moving_molotov_138 && model != objects::grenade_obj_183))
     {
         return;
@@ -435,7 +422,7 @@ void net::engine::DebugShot(int player, int model)
     }
     // East of it, thrown east (a rocket flies on), as Weapon::throwable sets a throw off
     gObject_5C->SetPendingDamageOwner(ped->mPedRefIdx);
-    Object* o = gObject_5C->NewMovingObj(model, s->mXy.x + Fix16(1), s->mXy.y, s->mZpos + Fix16(0x2000, 0), Ang16((s16)0, (u8)0),
+    ObjectPtr o = gObject_5C->NewMovingObj(model, s->mXy.x + Fix16(1), s->mXy.y, s->mZpos + Fix16(0x2000, 0), Ang16((s16)0, (u8)0),
                                          Ang16((s16)0, (u8)0), Fix16(0x800, 0), -Fix16(0x20, 0), model == objects::rocket_bullet_128 ? Fix16(0) : Fix16(0x666, 0));
     if (o && model == objects::grenade_obj_183 && o->mpAny.o8)
     {
@@ -455,13 +442,13 @@ uint32_t net::engine::DebugShotSkew()
 void net::engine::DebugGhostShot()
 {
     static const char* tick = getenv("GTA2_NET_TESTGHOSTSHOT");
-    Ped* ped = tick && gpRng && (uint32_t)gpRng->get_cur_rng() == (uint32_t)atoi(tick) ? InGamePed(LocalPlayer()) : NULL;
-    Sprite* s = ped ? PedSprite(ped) : NULL;
+    PedPtr ped = tick && gpRng && (uint32_t)gpRng->get_cur_rng() == (uint32_t)atoi(tick) ? InGamePed(LocalPlayer()) : NULL;
+    SpritePtr s = ped ? PedSprite(ped) : NULL;
     if (s)
     {
         // Made in every run of this tick: the snapshot of the first tick after it removes it
         PortRand::Scope scope(0x7E000001u);
-        Object* o = gObject_5C->NewMovingObj(objects::rocket_bullet_128, s->mXy.x, s->mXy.y + Fix16(2), s->mZpos, Ang16((s16)0, (u8)0),
+        ObjectPtr o = gObject_5C->NewMovingObj(objects::rocket_bullet_128, s->mXy.x, s->mXy.y + Fix16(2), s->mZpos, Ang16((s16)0, (u8)0),
                                              Ang16((s16)0, (u8)0), Fix16(0x800, 0), Fix16(0), Fix16(0));
         if (o)
         {

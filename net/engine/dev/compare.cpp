@@ -3,35 +3,12 @@
 #include "../internal.hpp"
 #include "dev.hpp"
 #include <chrono>
-#include "Source/Camera.hpp"
-#include "Source/Car.hpp"
-#include "Source/Draw.hpp"
-#include "Source/Frontend.hpp"
-#include "Source/gtx_0x106C.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Game.hpp"
-#include "Source/ObjectDefinitions.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/ObjectPool.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/SoundObject.hpp"
-#include "Source/SpriteGrid.hpp"
-#include "Source/Weapon.hpp"
-#include "Source/char.hpp"
-#include "Source/collide.hpp"
-#include "Source/gbh_graphics.hpp"
-#include "Source/sound_obj.hpp"
-#include "Source/sprite.hpp"
 #include <math.h>
 // Android: bionic has backtrace() from API level 33 only, above the app's minimum.
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
 #include <dlfcn.h>
 #include <execinfo.h>
 #endif
-#include "port/src/rand/state.hpp"
-#include "Source/rng.hpp"
-#include "Source/PedGroup.hpp"
 #include <stdio.h>
 #include <stdlib.h>
 #include <algorithm>
@@ -40,6 +17,9 @@
 #include <string.h>
 #include <string>
 #include <unordered_map>
+#include "reg2client/game.hpp"
+#include "reg2client/rand/state.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -63,13 +43,13 @@ uint64_t gMissing[8]; // per type: in the snapshot, mapped, but not captured her
 uint64_t gAsleepHere, gAsleepThere; // cars with physics on one side only (asleep on the other)
 uint64_t gStreamSnaps, gStreamSame, gStreamCompared; // the world's random state (kWorldRand) against the server's
 
-bool IsCop(Ped* p)
+bool IsCop(PedPtr p)
 {
     const s32 o = p->mOccupation;
     return (o >= ped_ocupation_enum::police && o <= ped_ocupation_enum::walking_army_guard_31) || o == ped_ocupation_enum::roadblock_cop_37;
 }
 
-bool IsParamedic(Ped* p)
+bool IsParamedic(PedPtr p)
 {
     return p->mOccupation == ped_ocupation_enum::paramedic_23;
 }
@@ -120,12 +100,12 @@ template <class Fn> void ForEachPair(const Snapshot& snap, const Snapshot& here,
         int group = 0;
         if (s.type == kEntityCar)
         {
-            Car* c = ReplicaCar(s.id);
+            CarPtr c = ReplicaCar(s.id);
             local = c ? kCarIdBase + (uint32_t)c->mCarId : 0;
         }
         else if (s.type == kEntityPed)
         {
-            Ped* p = ReplicaPed(s.id);
+            PedPtr p = ReplicaPed(s.id);
             local = p ? kPedIdBase + p->mId : 0;
             group = p && IsCop(p) ? 1 : p && IsParamedic(p) ? 2 : 0;
         }
@@ -232,7 +212,7 @@ bool net::engine::Differs(const Snapshot& snap)
     }
     for (uint32_t id : cars)
     {
-        if (Car* c = id ? ReplicaCar(id) : NULL)
+        if (CarPtr c = id ? ReplicaCar(id) : NULL)
         {
             CaptureCar(c, here);
         }
@@ -382,7 +362,7 @@ void net::engine::DumpPeds(uint32_t tick, bool server)
     {
         return;
     }
-    std::unordered_map<const Ped*, uint32_t> toServer;
+    std::unordered_map<PedPtr, uint32_t> toServer;
     if (!server)
     {
         for (const auto& kv : ReplicaPeds())
@@ -390,7 +370,7 @@ void net::engine::DumpPeds(uint32_t tick, bool server)
             toServer[kv.second] = kv.first;
         }
     }
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         uint32_t id = p->mPlayer ? 1 + p->mPlayer->mPlayerIdx : server ? kPedIdBase + p->mId : 0;
         if (!id)
@@ -402,18 +382,18 @@ void net::engine::DumpPeds(uint32_t tick, bool server)
         {
             continue; // one of this game's own
         }
-        const Char* c = p->mGameObject;
-        const Sprite* s = c ? c->mSpritePtr : NULL;
-        const uint32_t head[5] = {tick, id, (uint32_t)sizeof(Ped), c ? (uint32_t)sizeof(Char) : 0, s ? (uint32_t)sizeof(Sprite) : 0};
+        CharPtr c = p->mGameObject;
+        SpritePtr s = c ? c->mSpritePtr : NULL;
+        const uint32_t head[5] = {tick, id, (uint32_t)PedView::Size(), c ? (uint32_t)CharView::Size() : 0, s ? (uint32_t)SpriteView::Size() : 0};
         fwrite(head, sizeof(head), 1, f);
-        fwrite(p, sizeof(Ped), 1, f);
+        fwrite(p, PedView::Size(), 1, f);
         if (c)
         {
-            fwrite(c, sizeof(Char), 1, f);
+            fwrite(c, CharView::Size(), 1, f);
         }
         if (s)
         {
-            fwrite(s, sizeof(Sprite), 1, f);
+            fwrite(s, SpriteView::Size(), 1, f);
         }
     }
     fflush(f);

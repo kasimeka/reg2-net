@@ -2,12 +2,8 @@
 // throws a ped by a moving object (Ped::mpObj2C, ped_pushed_110) that its char follows until it stops, then lands it by
 // the throw's outcome (Char::UpdateImmobilized). A client predicts every ped's throws; its snapshots correct them.
 #include "internal.hpp"
-#include "Source/Object_3C.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/Ped.hpp"
-#include "Source/PedRefTable.hpp"
-#include "Source/char.hpp"
-#include "Source/sprite.hpp"
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -27,7 +23,7 @@ s32 OutcomeState(int32_t code)
     return ped_state_2::knocked_recover_24 + (code & 3) - 1;
 }
 
-void PlaceObject(Object* o, const int32_t* t)
+void PlaceObject(ObjectPtr o, const int32_t* t)
 {
     o->RemoveFromCollisionBuckets();
     o->mSprite->set_xyz_lazy(Raw(t[kThrowX]), Raw(t[kThrowY]), Raw(t[kThrowZ]));
@@ -36,9 +32,9 @@ void PlaceObject(Object* o, const int32_t* t)
 }
 
 // The server's throw started here as Char::HandleGenericImpact starts one, its object at the server's
-Object* StartThrow(Ped* ped, Char* c, const int32_t* t)
+ObjectPtr StartThrow(PedPtr ped, CharPtr c, const int32_t* t)
 {
-    Object* o = gObject_5C->NewMovingObj(objects::ped_pushed_110,
+    ObjectPtr o = gObject_5C->NewMovingObj(objects::ped_pushed_110,
                                          Raw(t[kThrowX]),
                                          Raw(t[kThrowY]),
                                          Raw(t[kThrowZ]),
@@ -65,22 +61,22 @@ Object* StartThrow(Ped* ped, Char* c, const int32_t* t)
 }
 } // namespace
 
-Object* net::engine::ThrowOf(const Ped* ped)
+ObjectPtr net::engine::ThrowOf(PedPtr ped)
 {
-    Object* o = ped->mpObj2C;
+    ObjectPtr o = ped->mpObj2C;
     const bool thrown = o && o->mObj3c && o->mSprite && !ped->mCar && ped->mGameObject && ped->mPedState1 == ped_state_1::immobilized_8 &&
         ped->mPedState2 >= ped_state_2::knocked_recover_24 && ped->mPedState2 <= ped_state_2::knocked_fatal_26;
     return thrown ? o : NULL;
 }
 
-void net::engine::CaptureThrow(const Ped* ped, EntityState& e, int base)
+void net::engine::CaptureThrow(PedPtr ped, EntityState& e, int base)
 {
-    const Object* o = ThrowOf(ped);
+    ObjectPtr o = ThrowOf(ped);
     if (!o)
     {
         return;
     }
-    const Object_3C* m = o->mObj3c;
+    Object_3CPtr m = o->mObj3c;
     int32_t* t = &e.f[base];
     t[kThrow] = OutcomeCode(ped->mPedState2) | (m->mbAirborne ? kThrowAirborne : 0) | (m->mSpriteCollideMode & 3) << kThrowCollideShift;
     t[kThrowX] = o->mSprite->mXy.x.mValue;
@@ -95,15 +91,15 @@ void net::engine::CaptureThrow(const Ped* ped, EntityState& e, int base)
 }
 
 // After ApplyPhases ended any other phase here: thrown as the server's, or not
-void net::engine::ApplyThrow(Ped* ped, const EntityState& e, int base)
+void net::engine::ApplyThrow(PedPtr ped, const EntityState& e, int base)
 {
-    Char* c = ped->mGameObject;
+    CharPtr c = ped->mGameObject;
     if (!c || ped->mCar || ped->isDead())
     {
         return;
     }
     const int32_t* t = &e.f[base];
-    Object* o = ThrowOf(ped);
+    ObjectPtr o = ThrowOf(ped);
     if (!t[kThrow])
     {
         if (o)
@@ -128,7 +124,7 @@ void net::engine::ApplyThrow(Ped* ped, const EntityState& e, int base)
         }
     }
     PlaceObject(o, t);
-    Object_3C* m = o->mObj3c;
+    Object_3CPtr m = o->mObj3c;
     m->mAngle = Angle(t[kThrowAngle]);
     m->mSpeed = Raw(t[kThrowSpeed]);
     m->mZSpeed = Raw(t[kThrowZSpeed]);
@@ -152,24 +148,24 @@ void net::engine::ApplyThrow(Ped* ped, const EntityState& e, int base)
     }
 }
 
-void net::engine::MoveThrow(Ped* ped, int32_t dx, int32_t dy)
+void net::engine::MoveThrow(PedPtr ped, int32_t dx, int32_t dy)
 {
-    Object* o = ThrowOf(ped);
+    ObjectPtr o = ThrowOf(ped);
     if (o && (dx || dy))
     {
-        Sprite* s = o->mSprite;
+        SpritePtr s = o->mSprite;
         o->RemoveFromCollisionBuckets();
         s->set_xyz_lazy(Raw(s->mXy.x.mValue + dx), Raw(s->mXy.y.mValue + dy), s->mZpos);
         o->AssignToBucket();
     }
 }
 
-void net::engine::GuardThrow(Ped* ped)
+void net::engine::GuardThrow(PedPtr ped)
 {
     // Its timeout, counted twice a tick, makes any landing fatal at 0: a fatal one is the outcome's (its death held, ClientPedMayDie)
     if (ThrowOf(ped))
     {
-        Char* c = ped->mGameObject;
+        CharPtr c = ped->mGameObject;
         if (c->mTimeout < 3)
         {
             c->mTimeout = 3;

@@ -1,17 +1,12 @@
 // port/net (port/docs/netcode.md, "Code layout"): the rollback set, see world.hpp.
 #include "world.hpp"
 #include "internal.hpp"
-#include "Source/Door.hpp"
-#include "Source/DoorPool.hpp"
-#include "Source/Game.hpp"
-#include "Source/Light.hpp"
-#include "Source/Player.hpp"
-#include "Source/map_0x370.hpp"
-#include "port/src/port_globals.hpp"
-#include "port/src/rand/state.hpp" // PortRand::ParticleMemory
 #include <string.h>
+#include "reg2client/game.hpp"
+#include "reg2client/host.hpp"
+#include "reg2client/rand/state.hpp"
+using namespace reg2client;
 
-EXTERN_GLOBAL(Light**, gLightGrid);
 
 namespace
 {
@@ -123,9 +118,9 @@ std::vector<net::engine::Block> net::engine::WorldBlocks()
     // Heap objects no global points to directly: the players (Game::mPlayers)
     for (int i = 0; i < MAX_PLAYERS && gGame_0x40; i++)
     {
-        if (Player* p = gGame_0x40->mPlayers[i])
+        if (PlayerPtr p = gGame_0x40->mPlayers[i])
         {
-            Block b = {(unsigned char*)p, sizeof(Player), "Player"};
+            Block b = {(unsigned char*)p, PlayerView::Size(), "Player"};
             blocks.push_back(b);
         }
     }
@@ -133,15 +128,15 @@ std::vector<net::engine::Block> net::engine::WorldBlocks()
     // it finds them)
     if (gLightGrid)
     {
-        Block b = {(unsigned char*)gLightGrid, 0x1000 * sizeof(Light*), "gLightGrid[]"};
+        Block b = {(unsigned char*)gLightGrid, 0x1000 * sizeof(LightPtr), "gLightGrid[]"};
         blocks.push_back(b);
     }
     // The map block each door's faces are in: the map's blocks are on the heap, the doors' state in the set. A door
     // gets a block of its own when it is made (Map_0x370::ChangeBlock clones the map's), so it stays where it is
     for (int i = 0; gDoor_4D4 && gMap_0x370 && i < gDoor_4D4->mCount; i++)
     {
-        DoorData* const halves[2] = {gDoor_4D4->mDoors[i].mPrimaryDoorData, gDoor_4D4->mDoors[i].mSecondaryDoorData};
-        for (DoorData* d : halves)
+        DoorDataPtr const halves[2] = {gDoor_4D4->mDoors[i].mPrimaryDoorData, gDoor_4D4->mDoors[i].mSecondaryDoorData};
+        for (DoorDataPtr d : halves)
         {
             if (gmp_block_info* b = d ? gMap_0x370->GetBlock(d->mX, d->mY, d->mZ) : NULL)
             {

@@ -4,18 +4,17 @@
 #include "internal.hpp"
 #include "../core/car_order.hpp"
 #include "dev/comfort.hpp"
-#include "Source/Car.hpp"
-#include "Source/CarAI.hpp"
-#include "Source/CarPhysics.hpp"
-#include "port/src/net_hooks.hpp"
-#include "port/src/rand/owner.hpp"
 #include <stdlib.h>
 #include <unordered_set>
 #include <vector>
+#include "reg2client/game.hpp"
+#include "reg2client/hooks.hpp"
+#include "reg2client/rand/owner.hpp"
+using namespace reg2client;
 
 namespace
 {
-net::CarMotion Motion(Car* car)
+net::CarMotion Motion(CarPtr car)
 {
     net::CarMotion m = {car->mCarSprite ? car->mCarSprite->mXy.x.ToFloat() : 0.0f, car->mCarSprite ? car->mCarSprite->mXy.y.ToFloat() : 0.0f, 0, 0};
     if (car->mPhysics && car->mCarSprite && !car->IsTrainModel())
@@ -27,9 +26,9 @@ net::CarMotion Motion(Car* car)
     return m;
 }
 
-bool InPool(Car* car)
+bool InPool(CarPtr car)
 {
-    for (Car* c = gCar_BC_Pool->mPool.GetFirstUsed(); c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.GetFirstUsed(); c; c = c->mpNext)
     {
         if (c == car)
         {
@@ -41,7 +40,7 @@ bool InPool(Car* car)
 
 // A car reacts to a hit in its next update (CarAI::ManageCollisions): not to a car freed since, which a car hit after its
 // own update this tick may be by then
-void ForgetFreedHitter(Car* car)
+void ForgetFreedHitter(CarPtr car)
 {
     if (car->mAI && car->mAI->mBf24.bCollidedWithCar && car->mAI->mCarInCollision && !car->mAI->mCarInCollision->mCarSprite)
     {
@@ -50,7 +49,7 @@ void ForgetFreedHitter(Car* car)
     }
 }
 
-void Update(Car* car)
+void Update(CarPtr car)
 {
     gCar_BC_Pool->mPool.field_X_count++;
     ForgetFreedHitter(car);
@@ -63,14 +62,14 @@ void Update(Car* car)
 
 void UpdateCars()
 {
-    std::vector<Car*> cars;
+    std::vector<CarPtr> cars;
     std::vector<net::CarMotion> motion;
-    for (Car* c = gCar_BC_Pool->mPool.GetFirstUsed(); c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.GetFirstUsed(); c; c = c->mpNext)
     {
         cars.push_back(c);
         motion.push_back(Motion(c));
     }
-    for (Car* c : cars)
+    for (CarPtr c : cars)
     {
         ForgetFreedHitter(c);
     }
@@ -80,9 +79,9 @@ void UpdateCars()
         // The pool's own walk (Pool::UpdatePool) through Update: after a tick in another order, a car can hold a hitter
         // that came after it then and frees itself before it now (despawned_6, which CarAI::ManageCollisions reads on)
         gCar_BC_Pool->mPool.field_X_count = 0;
-        for (Car* c = gCar_BC_Pool->mPool.GetFirstUsed(); c;)
+        for (CarPtr c = gCar_BC_Pool->mPool.GetFirstUsed(); c;)
         {
-            Car* next = c->mpNext;
+            CarPtr next = c->mpNext;
             Update(c);
             c = next;
         }
@@ -90,7 +89,7 @@ void UpdateCars()
     }
     net::engine::ComfortCarTurns(cars, order);
     gCar_BC_Pool->mPool.field_X_count = 0;
-    const std::unordered_set<Car*> before(cars.begin(), cars.end());
+    const std::unordered_set<CarPtr> before(cars.begin(), cars.end());
     for (int i : order)
     {
         if (InPool(cars[i])) // not freed by another car's update
@@ -99,8 +98,8 @@ void UpdateCars()
         }
     }
     // The cars appended during the update, after the last of those before it, as the pool's own walk reaches them
-    std::vector<Car*> appended;
-    for (Car* c = gCar_BC_Pool->mPool.GetFirstUsed(); c; c = c->mpNext)
+    std::vector<CarPtr> appended;
+    for (CarPtr c = gCar_BC_Pool->mPool.GetFirstUsed(); c; c = c->mpNext)
     {
         if (before.count(c))
         {
@@ -111,7 +110,7 @@ void UpdateCars()
             appended.push_back(c);
         }
     }
-    for (Car* c : appended)
+    for (CarPtr c : appended)
     {
         if (InPool(c))
         {

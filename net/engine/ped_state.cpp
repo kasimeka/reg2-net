@@ -6,22 +6,14 @@
 // reference table, weapons and objects (not synced).
 #include "internal.hpp"
 #include "members.hpp"
-#include "Source/Car.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Gang.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/char.hpp"
-#include "Source/Weapon.hpp"
-#include "Source/PedGroup.hpp"
-#include "Source/Game.hpp"
-#include "Source/PublicTransport.hpp"
 #include <stddef.h>
 #include <string.h>
 #include <algorithm>
 #include <map>
 #include <set>
 #include <vector>
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -50,12 +42,12 @@ const Member kValues[] = {
 #undef PM
 const size_t kValueCount = sizeof(kValues) / sizeof(kValues[0]);
 
-const int kObjective = net::engine::MemberIndex(kValues, kValueCount, offsetof(Ped, mObjective));
-const int kInternalObjective = net::engine::MemberIndex(kValues, kValueCount, offsetof(Ped, mInternalObjective));
-const int kPassenger = net::engine::MemberIndex(kValues, kValueCount, offsetof(Ped, mEnterCarAsPassenger));
-const int kDoor = net::engine::MemberIndex(kValues, kValueCount, offsetof(Ped, mTargetCarDoor));
-const int kType = net::engine::MemberIndex(kValues, kValueCount, offsetof(Ped, mPedType));
-const int kOccupation = net::engine::MemberIndex(kValues, kValueCount, offsetof(Ped, mOccupation));
+const int kObjective = net::engine::MemberIndex(kValues, kValueCount, "mObjective");
+const int kInternalObjective = net::engine::MemberIndex(kValues, kValueCount, "mInternalObjective");
+const int kPassenger = net::engine::MemberIndex(kValues, kValueCount, "mEnterCarAsPassenger");
+const int kDoor = net::engine::MemberIndex(kValues, kValueCount, "mTargetCarDoor");
+const int kType = net::engine::MemberIndex(kValues, kValueCount, "mPedType");
+const int kOccupation = net::engine::MemberIndex(kValues, kValueCount, "mOccupation");
 
 // The flags that are the ped's own behaviour; the others say where it is in this game's structures (active, scheduled for
 // removal, in the pathfinder's list, on fire with a flame object of this game's: sent, and applied as the game sets it)
@@ -114,18 +106,18 @@ const Member kCharValues[] = {CM(mCharState, 4, true),      CM(mTargetRotation, 
                               CM(mRepulsionTimer, 1, false), CM(mRepulsionRotation, 2, true)};
 #undef CM
 const size_t kCharCount = sizeof(kCharValues) / sizeof(kCharValues[0]);
-const int kCharAnim = net::engine::MemberIndex(kCharValues, kCharCount, offsetof(Char, mAnimationState));
+const int kCharAnim = net::engine::MemberIndex(kCharValues, kCharCount, "mAnimationState");
 const int kGroup = kChar + (int)kCharCount; // its group: leader (net id), its index (99: the leader), type, counts
 const int kWeapons = kGroup + 5; // its weapon and its second one: weapon_type + 1, 0 none
 const int kEnd = kWeapons + 2; // then its phase (PhaseField)
 static_assert(kEnd + net::engine::kPhaseFieldCount + 1 <= net::kMaxFields, "a ped's fields, its phase and its age (snapshot.cpp)");
 
-int32_t WeaponRef(const Weapon* w) // weapon_type + 1, 0 none
+int32_t WeaponRef(WeaponPtr w) // weapon_type + 1, 0 none
 {
     return w ? w->mWeaponType + 1 : 0;
 }
 
-uint32_t PedId(const Ped* p) // the server's side
+uint32_t PedId(PedPtr p) // the server's side
 {
     if (!p)
     {
@@ -138,23 +130,23 @@ uint32_t PedId(const Ped* p) // the server's side
     return net::engine::kPedIdBase + p->mId;
 }
 
-uint32_t CarId(const Car* c)
+uint32_t CarId(CarPtr c)
 {
     return c ? net::engine::kCarIdBase + c->mCarId : 0;
 }
 
-int GangIdx(const Gang* g)
+int GangIdx(GangPtr g)
 {
-    const Gang* first = gGangPool_CA8 ? &gGangPool_CA8->mGangList[0] : NULL;
+    GangPtr first = gGangPool_CA8 ? &gGangPool_CA8->mGangList[0] : NULL;
     return g && first && g >= first && g < first + 10 ? (int)(g - first) + 1 : 0;
 }
 
-Gang* GangAt(int idx)
+GangPtr GangAt(int idx)
 {
     return idx >= 1 && idx <= 10 && gGangPool_CA8 ? &gGangPool_CA8->mGangList[idx - 1] : NULL;
 }
 
-Ped* const* PedRefs(const Ped* p, Ped** out) // in kRef order
+PedPtr const* PedRefs(PedPtr p, PedPtr* out) // in kRef order
 {
     out[kRefAttacker] = p->mAttacker;
     out[kRefObjectivePed] = p->mObjectiveTargetPed;
@@ -214,12 +206,12 @@ void net::engine::PedStateRefFields(std::vector<int>* peds, std::vector<int>* ca
 
 const int net::engine::kPedPhase = kEnd;
 
-uint32_t net::engine::PedNetId(const Ped* p)
+uint32_t net::engine::PedNetId(PedPtr p)
 {
     return PedId(p);
 }
 
-void net::engine::CapturePedState(const Ped* p, EntityState& e)
+void net::engine::CapturePedState(PedPtr p, EntityState& e)
 {
     CaptureMembers(p, kValues, kValueCount, e, kFirst);
     u32 flags;
@@ -230,7 +222,7 @@ void net::engine::CapturePedState(const Ped* p, EntityState& e)
     e.f[kStates + kState2] = p->mPedState2;
     e.f[kStates + kStored1] = p->mStoredPedState1;
     e.f[kStates + kStored2] = p->mStoredPedState2;
-    Ped* refs[kPedRefCount];
+    PedPtr refs[kPedRefCount];
     PedRefs(p, refs);
     for (int i = 0; i < kPedRefCount; i++)
     {
@@ -242,13 +234,13 @@ void net::engine::CapturePedState(const Ped* p, EntityState& e)
     e.f[kCarRefs + kRefEscapeCar] = (int32_t)CarId(p->mEscapeCar);
     e.f[kGangs] = GangIdx(p->mpGang);
     e.f[kGangs + 1] = GangIdx(p->mDummyGang);
-    if (const Char* c = p->mGameObject)
+    if (CharPtr c = p->mGameObject)
     {
         CaptureMembers(c, kCharValues, kCharCount, e, kChar);
     }
     e.f[kWeapons] = WeaponRef(p->mSelectedWeapon);
     e.f[kWeapons + 1] = WeaponRef(p->mpWeapon);
-    if (const PedGroup* g = p->mPedGroup)
+    if (PedGroupPtr g = p->mPedGroup)
     {
         e.f[kGroup] = (int32_t)PedId(g->mPedLeader);
         e.f[kGroup + 1] = p->mGroupIdx;
@@ -261,7 +253,7 @@ void net::engine::CapturePedState(const Ped* p, EntityState& e)
 
 namespace
 {
-Ped* LocalPed(uint32_t id, bool* pResolved) // the client's side: a net id to this game's ped
+PedPtr LocalPed(uint32_t id, bool* pResolved) // the client's side: a net id to this game's ped
 {
     *pResolved = true;
     if (!id)
@@ -270,30 +262,30 @@ Ped* LocalPed(uint32_t id, bool* pResolved) // the client's side: a net id to th
     }
     if (id < net::engine::kCarIdBase)
     {
-        Ped* p = net::engine::InGamePed((int)id - 1);
+        PedPtr p = net::engine::InGamePed((int)id - 1);
         *pResolved = p != NULL;
         return p;
     }
-    Ped* p = net::engine::ReplicaPed(id);
+    PedPtr p = net::engine::ReplicaPed(id);
     *pResolved = p != NULL;
     return p;
 }
 
-Car* LocalCar(uint32_t id, bool* pResolved)
+CarPtr LocalCar(uint32_t id, bool* pResolved)
 {
     *pResolved = true;
     if (!id)
     {
         return NULL;
     }
-    Car* c = net::engine::ReplicaCar(id);
+    CarPtr c = net::engine::ReplicaCar(id);
     *pResolved = c && c->mCarSprite;
     return *pResolved ? c : NULL;
 }
 
 // The targets the objectives' code reads without a check (Ped::KillCharOnFoot, FollowCarInCurrCar, FleeFromPedTillSafe,
 // WaitForTrain...): the server's ped always has them, so a state that lacks one isn't taken
-bool ObjectiveTargetsThere(const Ped* p, const net::EntityState& e)
+bool ObjectiveTargetsThere(PedPtr p, const net::EntityState& e)
 {
     using namespace objectives_enum;
     switch (e.f[kFirst + kObjective])
@@ -355,7 +347,7 @@ bool ObjectiveTargetsThere(const Ped* p, const net::EntityState& e)
         case wait_for_train_29:
         {
             bool ok;
-            Car* car = LocalCar((uint32_t)e.f[kCarRefs + kRefTargetToEnter], &ok);
+            CarPtr car = LocalCar((uint32_t)e.f[kCarRefs + kRefTargetToEnter], &ok);
             return car && gPublicTransport_181C->GetTrainFromCarExcludingLeadCar(car);
         }
     }
@@ -370,7 +362,7 @@ bool RobbedDriver(int32_t occupation) // Ped::RobbedDriver_AI's: it reads its ca
 
 // Its weapons, the game's way of arming a ped (Ped::ForceWeapon drops the one it had): a gang member here had
 // none and never showed the shots the server's fired
-void ApplyWeapons(Ped* p, const net::EntityState& e)
+void ApplyWeapons(PedPtr p, const net::EntityState& e)
 {
     if (WeaponRef(p->mSelectedWeapon) != e.f[kWeapons])
     {
@@ -397,18 +389,18 @@ void ApplyWeapons(Ped* p, const net::EntityState& e)
 }
 } // namespace
 
-void net::engine::ApplyPedGroups(const std::vector<std::pair<Ped*, const EntityState*>>& peds)
+void net::engine::ApplyPedGroups(const std::vector<std::pair<PedPtr, const EntityState*>>& peds)
 {
     // The members each leader has here, in the server's order: the game walks a group's list up to its count
     // (mCount34) without looking for gaps, so it is made dense with only the members that are here
-    std::map<Ped*, std::vector<std::pair<int, Ped*>>> byLeader;
-    std::set<Ped*> placed;
+    std::map<PedPtr, std::vector<std::pair<int, PedPtr>>> byLeader;
+    std::set<PedPtr> placed;
     for (size_t k = 0; k < peds.size(); k++)
     {
-        Ped* p = peds[k].first;
+        PedPtr p = peds[k].first;
         const EntityState& e = *peds[k].second;
         bool ok;
-        Ped* leader = e.f[kGroup] ? LocalPed((uint32_t)e.f[kGroup], &ok) : NULL;
+        PedPtr leader = e.f[kGroup] ? LocalPed((uint32_t)e.f[kGroup], &ok) : NULL;
         const int idx = e.f[kGroup + 1];
         // In a car too: the game keeps a passenger in its group (an instant gang in its leader's car); left out, the
         // rebuild below took it out of the group here
@@ -424,13 +416,13 @@ void net::engine::ApplyPedGroups(const std::vector<std::pair<Ped*, const EntityS
     }
     for (auto& g : byLeader)
     {
-        Ped* leader = g.first;
-        std::vector<std::pair<int, Ped*>>& members = g.second;
+        PedPtr leader = g.first;
+        std::vector<std::pair<int, PedPtr>>& members = g.second;
         std::sort(members.begin(), members.end());
-        PedGroup* group = leader->mPedGroup;
+        PedGroupPtr group = leader->mPedGroup;
         if (!group)
         {
-            group = PedGroup::New(); // as the game makes one (SpawnPedChainGroupAt)
+            group = PedGroupView::New(); // as the game makes one (SpawnPedChainGroupAt)
             if (!group)
             {
                 continue;
@@ -440,20 +432,20 @@ void net::engine::ApplyPedGroups(const std::vector<std::pair<Ped*, const EntityS
         // Out of any other group first, then the list as it should be
         for (size_t m = 0; m < members.size(); m++)
         {
-            PedGroup* other = members[m].second->mPedGroup;
+            PedGroupPtr other = members[m].second->mPedGroup;
             if (other && other != group && other->mPedLeader != members[m].second)
             {
                 other->RemovePed(members[m].second);
             }
         }
-        std::set<Ped*> now;
+        std::set<PedPtr> now;
         for (size_t m = 0; m < members.size(); m++)
         {
             now.insert(members[m].second);
         }
         for (int m = 0; m < 9; m++)
         {
-            Ped* was = group->mPedList[m];
+            PedPtr was = group->mPedList[m];
             if (was && !now.count(was) && was->mPedGroup == group)
             {
                 was->reset_ped_group(); // listed here before, not any more
@@ -470,7 +462,7 @@ void net::engine::ApplyPedGroups(const std::vector<std::pair<Ped*, const EntityS
     }
     // A member whose leader isn't here is in no group here: its objective to follow the group goes too (the server's,
     // copied with the AI state; Ped::UpdateGroupMemberFollow assumes a group)
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext) // every ped: one taken out above too
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext) // every ped: one taken out above too
     {
         if (!p->mPedGroup &&
             (p->mObjective == objectives_enum::left_behind_by_leader_8 || p->mInternalObjective == objectives_enum::left_behind_by_leader_8))
@@ -488,7 +480,7 @@ namespace
 // (as a player's, players.cpp's StartTransition), else it went on with what it did before until both had settled
 // (a cop at a police car's door on the server walked off here). Into the server's target car, with its seat and
 // door; out of the car both have it in
-bool StartCarTransition(Ped* p, const net::EntityState& e)
+bool StartCarTransition(PedPtr p, const net::EntityState& e)
 {
     using namespace net::engine;
     if (p->mPlayer || !e.f[kPedState] || InCarTransition(p) || !p->mGameObject == !p->mCar)
@@ -499,7 +491,7 @@ bool StartCarTransition(Ped* p, const net::EntityState& e)
     if (!p->mCar && !e.f[kPedCar] && objective == objectives_enum::enter_car_as_driver_35)
     {
         bool ok;
-        Car* car = LocalCar((uint32_t)e.f[kCarRefs + kRefObjectiveCar], &ok);
+        CarPtr car = LocalCar((uint32_t)e.f[kCarRefs + kRefObjectiveCar], &ok);
         if (!car || !car->mCarSprite)
         {
             return false; // not here (yet)
@@ -527,7 +519,7 @@ bool net::engine::PedDeadThere(const EntityState& e)
     return e.f[kStates + kState1] == ped_state_1::dead_9;
 }
 
-bool net::engine::ApplyPedState(Ped* p, const EntityState& e)
+bool net::engine::ApplyPedState(PedPtr p, const EntityState& e)
 {
     // Knocked down, a ped the server killed dies as it gets up (Ped::Kill stored its dead_9): thrown, it is carried out
     // here at once to die at its landing; lying or sinking, the server's death comes then
@@ -621,11 +613,11 @@ bool net::engine::ApplyPedState(Ped* p, const EntityState& e)
     {
         const int32_t there = e.f[kEnd + kPhase] & 7;
         // Jacking a driver (Ped::PullDriverOutOfCarStateMachine): its char reads the victim's car, unchecked
-        Car* jacked = NULL;
+        CarPtr jacked = NULL;
         if (e.f[kChar + kCharAnim] == Char_Anim_state::Carjacking_9)
         {
             bool ok;
-            Ped* victim = LocalPed((uint32_t)e.f[kPedRefs + kRefInternalPed], &ok);
+            PedPtr victim = LocalPed((uint32_t)e.f[kPedRefs + kRefInternalPed], &ok);
             jacked = victim && victim->mCar && victim->mCar->mCarSprite ? victim->mCar : NULL;
         }
         if (PhaseOf(p) == there && (jacked || e.f[kChar + kCharAnim] != Char_Anim_state::Carjacking_9) &&
@@ -655,7 +647,7 @@ bool net::engine::ApplyPedState(Ped* p, const EntityState& e)
     static const bool kPedRefBlocks[kPedRefCount] = {false, true, true, true, false, false, false};
     static const bool kCarRefBlocks[kCarRefCount] = {false, true, true, true};
     bool ok;
-    Ped* pedRefs[kPedRefCount];
+    PedPtr pedRefs[kPedRefCount];
     bool pedKept[kPedRefCount];
     for (int i = 0; i < kPedRefCount; i++)
     {
@@ -666,7 +658,7 @@ bool net::engine::ApplyPedState(Ped* p, const EntityState& e)
             return true;
         }
     }
-    Car* carRefs[kCarRefCount];
+    CarPtr carRefs[kCarRefCount];
     bool carKept[kCarRefCount];
     for (int i = 0; i < kCarRefCount; i++)
     {
@@ -697,7 +689,7 @@ bool net::engine::ApplyPedState(Ped* p, const EntityState& e)
     }
     p->mBf21C.bBusted = false;
     p->mHealth = (s16)(e.f[kHealth] > 0 ? e.f[kHealth] : 1); // a death comes from the server's state, whole
-    Ped** pedMembers[kPedRefCount] = {&p->mAttacker,         &p->mObjectiveTargetPed, &p->mInternalTargetPed,
+    PedPtr* pedMembers[kPedRefCount] = {&p->mAttacker,         &p->mObjectiveTargetPed, &p->mInternalTargetPed,
                                       &p->mCarThief,        &p->mLastCharPunched,    &p->mHitTargetPed,
                                       &p->mPedKiller};
     for (int i = 0; i < kPedRefCount; i++)
@@ -707,7 +699,7 @@ bool net::engine::ApplyPedState(Ped* p, const EntityState& e)
             *pedMembers[i] = pedRefs[i];
         }
     }
-    Car** carMembers[kCarRefCount] = {&p->mStolenCar, &p->mTargetObjectiveCar, &p->mTargetToEnter,
+    CarPtr* carMembers[kCarRefCount] = {&p->mStolenCar, &p->mTargetObjectiveCar, &p->mTargetToEnter,
                                       &p->mEscapeCar};
     for (int i = 0; i < kCarRefCount; i++)
     {
@@ -725,7 +717,7 @@ bool net::engine::ApplyPedState(Ped* p, const EntityState& e)
     return true;
 }
 
-void net::engine::SetPedKind(Ped* p, const EntityState& e)
+void net::engine::SetPedKind(PedPtr p, const EntityState& e)
 {
     p->SetPedType(e.f[kFirst + kType]);
     // A robbed driver whose thief or car this game doesn't have (yet)
@@ -743,7 +735,7 @@ bool net::engine::PassengerThere(const EntityState& e)
     return e.f[kPedCar] && e.f[kFirst + kPassenger];
 }
 
-Ped* net::engine::NetIdPed(uint32_t id)
+PedPtr net::engine::NetIdPed(uint32_t id)
 {
     bool resolved;
     return LocalPed(id, &resolved);
@@ -751,7 +743,7 @@ Ped* net::engine::NetIdPed(uint32_t id)
 
 // On fire as the server has it, the game's own way (flames on its char, a scream): on foot only, burning in a car blows
 // the car up (Ped::ManageBurning)
-void net::engine::ApplyFire(Ped* p, bool onFire)
+void net::engine::ApplyFire(PedPtr p, bool onFire)
 {
     if (onFire && !p->mBf21C.bOnFire && p->mGameObject && !p->mCar)
     {

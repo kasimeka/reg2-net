@@ -6,16 +6,12 @@
 // - out of a car: as the script's WARP_FROM_CAR_TO_POINT (Car::ClearDriver, Ped::StartPedWalking).
 // Or it starts getting in or out the way the enter key starts it.
 #include "internal.hpp"
-#include "Source/Car.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/Ped.hpp"
-#include "Source/char.hpp"
-#include "Source/sprite.hpp"
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 // An order to get out counts in a car only, one to get in on foot only: a SWAT van's driver that had got out here,
 // the server's staying in, kept its order to leave, and was never put back (its van driverless here for a minute)
-bool net::engine::InCarTransition(Ped* ped)
+bool net::engine::InCarTransition(PedPtr ped)
 {
     const s32 s1 = ped->mPedState1, s2 = ped->mPedState2, objective = ped->get_objective();
     const bool inCar = ped->mCar != NULL;
@@ -28,7 +24,7 @@ bool net::engine::InCarTransition(Ped* ped)
 // entering_car_3 with ped2_following_a_car_4 is still walking: after the car while it moves, or up to it (Ped.cpp's
 // enter-car state machine); at the door it is ped2_entering_a_car_6. Corrected there, the walk no longer jumped half a
 // block when it reached the door
-bool net::engine::AtCarDoor(Ped* ped)
+bool net::engine::AtCarDoor(PedPtr ped)
 {
     const s32 s1 = ped->mPedState1, s2 = ped->mPedState2;
     return (s1 == ped_state_1::entering_car_3 && s2 != ped_state_2::ped2_following_a_car_4) || s1 == ped_state_1::exiting_car_4 ||
@@ -38,14 +34,14 @@ bool net::engine::AtCarDoor(Ped* ped)
 namespace
 {
 // Its char back to the pool, and a throw's object no char lands any more
-void DropChar(Ped* ped)
+void DropChar(PedPtr ped)
 {
-    if (Object* o = ped->mpObj2C)
+    if (ObjectPtr o = ped->mpObj2C)
     {
         o->RequestRemoval();
         ped->mpObj2C = NULL;
     }
-    if (Char* c = ped->mGameObject)
+    if (CharPtr c = ped->mGameObject)
     {
         if (c->mObj2c.mP18)
         {
@@ -57,16 +53,16 @@ void DropChar(Ped* ped)
 }
 } // namespace
 
-bool net::engine::LeavingCar(Ped* ped)
+bool net::engine::LeavingCar(PedPtr ped)
 {
     const s32 objective = ped->get_objective();
     return ped->mPedState1 == ped_state_1::exiting_car_4 || ped->mPedState2 == ped_state_2::ped2_getting_out_a_car_7 ||
            objective == objectives_enum::leave_car_36 || objective == objectives_enum::leave_train_38;
 }
 
-void net::engine::ForceOutOfCar(Ped* ped, const Fix16& x, const Fix16& y, const Fix16& z, const Ang16& rot)
+void net::engine::ForceOutOfCar(PedPtr ped, const Fix16& x, const Fix16& y, const Fix16& z, const Ang16& rot)
 {
-    Car* car = ped->mCar;
+    CarPtr car = ped->mCar;
     if (!car || IsSpareDriver(ped))
     {
         return;
@@ -86,16 +82,16 @@ void net::engine::ForceOutOfCar(Ped* ped, const Fix16& x, const Fix16& y, const 
     MovePed(ped, x, y, z, rot); // turned the grid-safe way (out of the collision grid and back: harmless if not in it)
 }
 
-void net::engine::ForceOutBesideCar(Ped* ped, Car* car)
+void net::engine::ForceOutBesideCar(PedPtr ped, CarPtr car)
 {
-    if (Sprite* s = car ? car->mCarSprite : NULL)
+    if (SpritePtr s = car ? car->mCarSprite : NULL)
     {
         ForceOutOfCar(ped, s->mXy.x + Fix16(1), s->mXy.y, s->mZpos, s->mRotation);
     }
 }
 
 // As the enter key starts it (Player::HandleControls): the game walks the ped to the door and in
-void net::engine::StartEntering(Ped* ped, Car* car)
+void net::engine::StartEntering(PedPtr ped, CarPtr car)
 {
     ped->SetObjective2(objectives_enum::no_obj_0);
     ped->SetObjective(car->IsTrainModel() ? objectives_enum::enter_train_37 : objectives_enum::enter_car_as_driver_35);
@@ -104,15 +100,15 @@ void net::engine::StartEntering(Ped* ped, Car* car)
     ped->set_target_car_door(0);
 }
 
-void net::engine::StartLeaving(Ped* ped)
+void net::engine::StartLeaving(PedPtr ped)
 {
-    Car* car = ped->mCar;
+    CarPtr car = ped->mCar;
     ped->SetObjective2(objectives_enum::no_obj_0);
     ped->SetObjective(car->mCarInfoIdx == car_model_enum::TRAIN ? objectives_enum::leave_train_38 : objectives_enum::leave_car_36);
     ped->SetTargetObjectiveCar(car);
 }
 
-void net::engine::ForceIntoCar(Ped* ped, Car* car)
+void net::engine::ForceIntoCar(PedPtr ped, CarPtr car)
 {
     if (!car || !car->mCarSprite || (ped->mCar == car && ped->mPedState1 == ped_state_1::in_car_10))
     {
@@ -120,9 +116,9 @@ void net::engine::ForceIntoCar(Ped* ped, Car* car)
     }
     // Anyone else on the way into this car: still walking up, the game's own cancel; at the door already, this waits
     // for a later snapshot (it would finish getting in, the car's driver now, after this ped: Ped::UpdateCharB4)
-    for (Ped* other = gPedPool->mPool.mpPrev; other; other = other->mpNext)
+    for (PedPtr other = gPedPool->mPool.mpPrev; other; other = other->mpNext)
     {
-        Char* oc = other->mGameObject;
+        CharPtr oc = other->mGameObject;
         if (other == ped || other->mCar || !oc ||
             (other->mTargetObjectiveCar != car && other->mTargetToEnter != car && oc->mTargetCar != car))
         {
@@ -134,14 +130,14 @@ void net::engine::ForceIntoCar(Ped* ped, Car* car)
         }
         other->CancelEnterCarObjective();
     }
-    Sprite* cs = car->mCarSprite;
+    SpritePtr cs = car->mCarSprite;
     if (ped->mCar && ped->mCar != car)
     {
-        Sprite* was = ped->mCar->mCarSprite; // out where it sits
-        Sprite* at = was ? was : cs;
+        SpritePtr was = ped->mCar->mCarSprite; // out where it sits
+        SpritePtr at = was ? was : cs;
         ForceOutOfCar(ped, at->mXy.x, at->mXy.y, at->mZpos, at->mRotation);
     }
-    if (Ped* driver = car->mDriver)
+    if (PedPtr driver = car->mDriver)
     {
         if (IsSpareDriver(driver))
         {
@@ -166,14 +162,14 @@ void net::engine::ForceIntoCar(Ped* ped, Car* car)
     car->AssignDriver(ped);
 }
 
-bool net::engine::IsPassengerOf(Ped* ped, Car* car)
+bool net::engine::IsPassengerOf(PedPtr ped, CarPtr car)
 {
     return ped->mCar == car && ped->mEnterCarAsPassenger && ped->mPedState1 == ped_state_1::in_car_10;
 }
 
 // A passenger as the game seats one (Ped::EnterCarAsPassenger: in the passenger list, no char): the server's
 // (an instant gang in its leader's car, a bus's riders), which the snapshots now carry
-void net::engine::ForceIntoCarAsPassenger(Ped* ped, Car* car)
+void net::engine::ForceIntoCarAsPassenger(PedPtr ped, CarPtr car)
 {
     if (!car || !car->mCarSprite || IsPassengerOf(ped, car))
     {
@@ -191,7 +187,7 @@ void net::engine::ForceIntoCarAsPassenger(Ped* ped, Car* car)
 
 // Pulled out at the car's door as Char::UpdateCharB4 does it, without its AI choices for the driver (the snapshot's): from
 // its seat (out of a train walking; without char room it stays), or on foot here already (x, y, z unused)
-void net::engine::StartPulledOut(Ped* ped, Car* car, int door, const Fix16& x, const Fix16& y, const Fix16& z)
+void net::engine::StartPulledOut(PedPtr ped, CarPtr car, int door, const Fix16& x, const Fix16& y, const Fix16& z)
 {
     if (!car || !car->mCarSprite || IsSpareDriver(ped) || (ped->mCar && ped->mCar != car))
     {
@@ -229,7 +225,7 @@ void net::engine::StartPulledOut(Ped* ped, Car* car, int door, const Fix16& x, c
     }
     else
     {
-        if (Object* o = ped->mpObj2C)
+        if (ObjectPtr o = ped->mpObj2C)
         {
             o->RequestRemoval();
             ped->mpObj2C = NULL;
@@ -237,7 +233,7 @@ void net::engine::StartPulledOut(Ped* ped, Car* car, int door, const Fix16& x, c
         ped->mPedState1 = ped_state_1::immobilized_8;
         ped->mPedState2 = ped_state_2::ped2_at_car_door_17;
     }
-    Char* c = ped->mGameObject;
+    CharPtr c = ped->mGameObject;
     c->Set_F8_ped_state_1_433910(ped_state_1::immobilized_8);
     ped->set_target_car_door((char_type)door);
     c->SetPedState2(ped_state_2::ped2_at_car_door_17);

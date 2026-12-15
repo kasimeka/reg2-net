@@ -4,10 +4,10 @@
 // net ids; the nearest entity it caches stays local (it looks again).
 #include "internal.hpp"
 #include "members.hpp"
-#include "Source/Car.hpp"
-#include "Source/CarAI.hpp"
 #include <stddef.h>
 #include <string.h>
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -36,9 +36,9 @@ void net::engine::CarAiFields(std::vector<FieldDesc>& out)
     out.push_back(FieldDesc{"ai_yield_to_car", 32, false});
 }
 
-void net::engine::CaptureCarAi(const Car* car, EntityState& e)
+void net::engine::CaptureCarAi(CarPtr car, EntityState& e)
 {
-    const CarAI* a = car->mAI;
+    CarAIPtr a = car->mAI;
     if (!a || gFirst < 0)
     {
         return;
@@ -49,7 +49,7 @@ void net::engine::CaptureCarAi(const Car* car, EntityState& e)
     e.f[gFirst + 2 + kCount] = a->mYieldToCar ? (int32_t)(kCarIdBase + a->mYieldToCar->mCarId) : 0;
 }
 
-void net::engine::ApplyCarAi(Car* car, const EntityState& e)
+void net::engine::ApplyCarAi(CarPtr car, const EntityState& e)
 {
     if (gFirst < 0 || !e.f[gFirst])
     {
@@ -66,9 +66,9 @@ void net::engine::ApplyCarAi(Car* car, const EntityState& e)
         }
         car->mAI->SetCar(car);
     }
-    CarAI* a = car->mAI;
+    CarAIPtr a = car->mAI;
     // Its references first: one this game doesn't have keeps the AI as it is here, whole
-    Car* refs[2] = {NULL, NULL};
+    CarPtr refs[2] = {NULL, NULL};
     for (int k = 0; k < 2; k++)
     {
         const uint32_t id = (uint32_t)e.f[gFirst + 1 + kCount + k];

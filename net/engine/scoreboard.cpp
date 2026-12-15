@@ -2,17 +2,11 @@
 // Back is held, or as the pause menu's PLAYERS: the match on a translucent panel, then a row per player with its name in
 // its HUD colour, its scores, its ping and what it is doing.
 #include "internal.hpp"
-#include "Source/Camera.hpp"
-#include "Source/Draw.hpp"
-#include "Source/Frontend.hpp"
-#include "Source/Game.hpp"
-#include "Source/Player.hpp"
-#include "Source/TagGame.hpp"
-#include "Source/enums.hpp"
-#include "Source/gbh_graphics.hpp"
-#include "port/src/player_looks.hpp"
 #include <algorithm>
 #include <memory>
+#include "reg2client/game.hpp"
+#include "reg2client/host.hpp"
+using namespace reg2client;
 
 bool port_ScoresHeld(); // compat/src/pad.cpp
 
@@ -54,7 +48,7 @@ s32 Width(const wchar_t* text)
     {
         twos += text[i] == L'2';
     }
-    return Frontend::GetMaxTextWidth(const_cast<wchar_t*>(text), gStyleTextFont) - twos * kTwoTrim;
+    return FrontendView::GetMaxTextWidth(const_cast<wchar_t*>(text), gStyleTextFont) - twos * kTwoTrim;
 }
 
 s32 Width(const std::string& text)
@@ -153,7 +147,7 @@ void Fill(s32 left, s32 top, s32 right, s32 bottom, u32 colour)
 // A player's name colour: its HUD colour's font remap
 s32 NameRemap(int slot)
 {
-    Player* p = net::engine::GetPlayer(slot);
+    PlayerPtr p = net::engine::GetPlayer(slot);
     return p ? PortFontRemap(p->mHudPaletteType, p->mHudPalette) : -1;
 }
 
@@ -162,7 +156,7 @@ const s32 kSquareGap = 6, kSquareSize = 8;
 // The port's cyan look, which no font remap has
 bool Cyan(int slot)
 {
-    Player* p = net::engine::GetPlayer(slot);
+    PlayerPtr p = net::engine::GetPlayer(slot);
     const s16 kCyan = 9; // PortLookOf's Elvis
     return p && p->mHudPaletteType == palette_types_enum::user_remaps_7 && p->mHudPalette == kCyan;
 }
@@ -187,12 +181,12 @@ s32 Name(const net::engine::PlayerRow& row, s32 y, s32 width)
 
 const char* Status(const net::engine::PlayerRow& row)
 {
-    Player* p = net::engine::GetPlayer(row.slot);
+    PlayerPtr p = net::engine::GetPlayer(row.slot);
     if (row.chatting)
     {
         return "chat";
     }
-    if (p && gTagGame.IsTagGame() && gTagGame.mFugitive == p)
+    if (p && gTagGame->IsTagGame() && gTagGame->mFugitive == p)
     {
         return "IT";
     }

@@ -4,14 +4,12 @@
 // a field changed here is printed as a CHECK line. The rest of the checks need the ped or the car they go to and are
 // where they are applied (replica.cpp, ped_state.cpp, cars.cpp, pickups.cpp, trains.cpp).
 #include "internal.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/ObjectDefinitions.hpp"
-#include "Source/enums.hpp"
-#include "Source/gtx_0x106C.hpp"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <vector>
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -223,14 +221,14 @@ void Set(net::EntityState& e, int field, int32_t v)
     }
 }
 
-const ObjectDefinition* Definition(int model)
+ObjectDefinitionPtr Definition(int model)
 {
-    return model >= 0 && model < ObjectDefinitions::k_max_definitions && gObjectDefinitions ? gObjectDefinitions->mDefinitionByIdx[model] : NULL;
+    return model >= 0 && model < ObjectDefinitionsView::k_max_definitions && gObjectDefinitions ? gObjectDefinitions->mDefinitionByIdx[model] : NULL;
 }
 
 bool ObjectIsPickup(int model)
 {
-    const ObjectDefinition* d = Definition(model);
+    ObjectDefinitionPtr d = Definition(model);
     return d && (d->mBehaviorType == object_behavior_type::pickup_6 || d->mBehaviorType == object_behavior_type::pickup_physics_7 ||
                  d->mBehaviorType == object_behavior_type::pickup_animated_8 || d->mBehaviorType == object_behavior_type::pickup_physics_animated_9);
 }

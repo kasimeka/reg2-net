@@ -3,33 +3,19 @@
 // so the decomp needs no hooks for it. Network games clear those switches at the start (ClearDebugFlags),
 // so they are set again every frame.
 #include "internal.hpp"
-#include "Source/Game.hpp"
-#include "Source/Player.hpp"
-#include "Source/Car.hpp"
-#include "Source/CarAI.hpp"
-#include "Source/CarChaseTaskTable.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Object_3C.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/sprite.hpp"
-#include "Source/debug.hpp"
-#include "Source/Police.hpp"
-#include "Source/ScriptManager.hpp"
-#include "Source/ScriptThread.hpp"
-#include "Source/Hud.hpp"
-#include "Source/GameSession.hpp"
-#include "port/src/net_hooks.hpp"
 #include <set>
+#include "reg2client/game.hpp"
+#include "reg2client/hooks.hpp"
+using namespace reg2client;
 
 void net::engine::ProtectPlayers()
 {
     for (int i = 0; i < PlayerCount(); i++)
     {
-        Ped* ped = InGamePed(i);
+        PedPtr ped = InGamePed(i);
         // The car a player sits in or is getting into stays: one marked for removal before (it wasn't the server's,
         // or not yet) would otherwise go with the player in it, as Ped::SpawnPedInCar knows
-        Car* cars[2] = {ped ? ped->mCar : NULL, ped ? ped->mTargetObjectiveCar : NULL};
+        CarPtr cars[2] = {ped ? ped->mCar : NULL, ped ? ped->mTargetObjectiveCar : NULL};
         for (int k = 0; k < 2; k++)
         {
             if (cars[k] && cars[k]->mDespawnStatus != car_despawn_status::active_1)
@@ -43,7 +29,7 @@ void net::engine::ProtectPlayers()
 
 void net::engine::GuardFatalPhases()
 {
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         if (IsServerPed(p)) // this game's own die as they do: no snapshot would ever end their hold
         {
@@ -76,7 +62,7 @@ bool ClientScriptCommandRuns(u16 type)
 
 bool LevelStartRunning()
 {
-    for (ScriptThread* t = miss2_0x11C_Pool ? miss2_0x11C_Pool->mPool.mpPrev : NULL; t; t = t->mpNext)
+    for (ScriptThreadPtr t = miss2_0x11C_Pool ? miss2_0x11C_Pool->mPool.mpPrev : NULL; t; t = t->mpNext)
     {
         const SCR_CMD_HEADER* next = gScriptManager->GetBasePointer(t->mNextCmd);
         if (t->mInLevelStart || (next && next->mType == SCRCMD_LEVELSTART && t->mStopped != 1))

@@ -2,18 +2,13 @@
 // an outage), the round's panel (warmup, countdown, results, votes) and announcements.
 #include "internal.hpp"
 #include "dev/dev.hpp"
-#include "Source/Camera.hpp"
-#include "Source/Draw.hpp"
-#include "Source/Frontend.hpp"
-#include "Source/Game.hpp"
-#include "Source/Player.hpp"
-#include "Source/enums.hpp"
-#include "Source/gtx_0x106C.hpp"
 #include <algorithm>
 #include <ctype.h>
 #include <chrono>
 #include <string>
 #include <vector>
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -125,7 +120,7 @@ void DrawWarning(s32 right, s32 y)
     wchar_t text[16];
     Widen(gWarning >= 2 ? "NO SIGNAL" : "LAG", text, sizeof(text) / sizeof(text[0]));
     const s32 textRight = right - kBoltWidth - 4;
-    DrawStringScaledPalette(text, textRight - Frontend::GetMaxTextWidth(text, gStyleTextFont), y, gStyleTextFont, remaps,
+    DrawStringScaledPalette(text, textRight - FrontendView::GetMaxTextWidth(text, gStyleTextFont), y, gStyleTextFont, remaps,
                             gWarning >= 2 ? kFontRed : kFontYellow, 0, 0);
 }
 
@@ -139,13 +134,13 @@ s32 DrawCentredWrapped(const wchar_t* text, s32 w, s32 y, s32 lineHeight)
     {
         if (*c == ' ' || !*c)
         {
-            if (Frontend::GetMaxTextWidth(line.data(), gStyleTextFont) > w - 32 && lineEnd)
+            if (FrontendView::GetMaxTextWidth(line.data(), gStyleTextFont) > w - 32 && lineEnd)
             {
                 // over: draw up to the last word that fitted, start again after it
                 std::vector<wchar_t> rest(line.begin() + lineEnd + 1, line.end());
                 line.resize(lineEnd);
                 line.push_back(0);
-                DrawStringScaled(line.data(), (w - Frontend::GetMaxTextWidth(line.data(), gStyleTextFont)) / 2, y, gStyleTextFont);
+                DrawStringScaled(line.data(), (w - FrontendView::GetMaxTextWidth(line.data(), gStyleTextFont)) / 2, y, gStyleTextFont);
                 y += lineHeight;
                 line = rest;
             }
@@ -159,7 +154,7 @@ s32 DrawCentredWrapped(const wchar_t* text, s32 w, s32 y, s32 lineHeight)
     }
     if (line[0])
     {
-        DrawStringScaled(line.data(), (w - Frontend::GetMaxTextWidth(line.data(), gStyleTextFont)) / 2, y, gStyleTextFont);
+        DrawStringScaled(line.data(), (w - FrontendView::GetMaxTextWidth(line.data(), gStyleTextFont)) / 2, y, gStyleTextFont);
         y += lineHeight;
     }
     return y;
@@ -210,7 +205,7 @@ s32 DrawTable(size_t first, size_t end, s32 w, s32 y, s32 lineHeight)
         rows.push_back(Cells(gPanel[i]));
         for (size_t c = 0; c < rows.back().size(); c++)
         {
-            const s32 cw = Frontend::GetMaxTextWidth(rows.back()[c].data(), gStyleTextFont);
+            const s32 cw = FrontendView::GetMaxTextWidth(rows.back()[c].data(), gStyleTextFont);
             if (c >= widths.size())
             {
                 widths.push_back(0);
@@ -236,7 +231,7 @@ s32 DrawTable(size_t first, size_t end, s32 w, s32 y, s32 lineHeight)
         s32 x = (w - total) / 2;
         for (size_t c = 0; c < row.size(); c++)
         {
-            const s32 cw = Frontend::GetMaxTextWidth(row[c].data(), gStyleTextFont);
+            const s32 cw = FrontendView::GetMaxTextWidth(row[c].data(), gStyleTextFont);
             DrawStringScaled(row[c].data(), right[c] ? x + widths[c] - cw : x, y, gStyleTextFont);
             x += widths[c] + (widths[c] ? kGap : 0);
         }
@@ -248,7 +243,7 @@ s32 DrawTable(size_t first, size_t end, s32 w, s32 y, s32 lineHeight)
 
 void net::engine::DrawOverlay()
 {
-    Camera* cam = gViewCamera;
+    CameraPtr cam = gViewCamera;
     if (!cam)
     {
         return;
@@ -271,7 +266,7 @@ void net::engine::DrawOverlay()
         }
         std::vector<wchar_t> line(start, end);
         line.push_back(0);
-        DrawStringScaled(line.data(), w - 8 - Frontend::GetMaxTextWidth(line.data(), gStyleTextFont), cornerY, gStyleTextFont);
+        DrawStringScaled(line.data(), w - 8 - FrontendView::GetMaxTextWidth(line.data(), gStyleTextFont), cornerY, gStyleTextFont);
         end = start > gStatusCorner ? start - 1 : start;
     }
     DrawWarning(w - 8, cornerY - 4);
@@ -281,7 +276,7 @@ void net::engine::DrawOverlay()
                      gChatLines.end());
     const s32 chatLine = GetLineSpacingFromFontType(gStyleTextFont);
     s32 chatY = h - chatLine;
-    for (Player* p = gGame_0x40 ? gGame_0x40->IterateFirstPlayer() : NULL; p; p = gGame_0x40->IterateNextPlayer())
+    for (PlayerPtr p = gGame_0x40 ? gGame_0x40->IterateFirstPlayer() : NULL; p; p = gGame_0x40->IterateNextPlayer())
     {
         chatY -= p->mIsChatting ? chatLine : 0;
     }
@@ -317,12 +312,12 @@ void net::engine::DrawOverlay()
     }
     if (gBanner[0] && !board)
     {
-        const s32 bw = Frontend::GetMaxTextWidth(gBanner, gStyleMessageFont);
+        const s32 bw = FrontendView::GetMaxTextWidth(gBanner, gStyleMessageFont);
         DrawStringScaled(gBanner, (w - bw) / 2, h / 2 - 24, gStyleMessageFont);
     }
     if (gStatusCentre[0])
     {
-        DrawStringScaled(gStatusCentre, (w - Frontend::GetMaxTextWidth(gStatusCentre, gStyleTextFont)) / 2, h / 3, gStyleTextFont);
+        DrawStringScaled(gStatusCentre, (w - FrontendView::GetMaxTextWidth(gStatusCentre, gStyleTextFont)) / 2, h / 3, gStyleTextFont);
     }
     DebugDrawMarker(cam); // GTA2_NET_MARKER (dev/checks.cpp)
 }

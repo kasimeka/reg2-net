@@ -2,26 +2,14 @@
 // restart zones' turn, the round's state (round_state.hpp), the game's generation, the traffic lights, the tag game's
 // fugitive, the map's light level and the police's state.
 #include "internal.hpp"
-#include "port/src/rand/owner.hpp"
-#include "port/src/net_hooks.hpp"
-#include "port/src/rand/state.hpp"
-#include "Source/Car.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Game.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/Police.hpp"
-#include "Source/SpriteGrid.hpp"
-#include "Source/TrafficLights.hpp"
-#include "Source/char.hpp"
-#include "Source/network_data.hpp"
-#include "Source/rng.hpp"
-#include "Source/sprite.hpp"
-#include "Source/GameSession.hpp"
-#include "Source/MapRenderer.hpp"
 #include <math.h>
 #include <string.h>
 #include <unordered_map>
+#include "reg2client/rand/owner.hpp"
+#include "reg2client/hooks.hpp"
+#include "reg2client/rand/state.hpp"
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 void net::engine::CaptureWorld(Snapshot& out)
 {
@@ -59,7 +47,7 @@ void net::engine::CaptureWorld(Snapshot& out)
         w.f[kWorldTargetAmbient] = gpMapRenderer->mTargetAmbient.mValue;
         w.f[kWorldAmbientStep] = gpMapRenderer->mAmbientStep.mValue;
     }
-    if (const Police* police = gPolice_7B8)
+    if (PolicePtr police = gPolice_7B8)
     {
         w.f[kWorldPoliceLevel] = police->mMaxWantedLevel;
         w.f[kWorldPoliceCrewType] = police->mHighestCrewTypeInPursuit;
@@ -67,7 +55,7 @@ void net::engine::CaptureWorld(Snapshot& out)
         w.f[kWorldPoliceFiring] = (int32_t)PedNetId(police->mLastFiringEmergencyPed);
         for (int i = 0; i < MAX_PURSUIT_TARGETS; i++)
         {
-            const PolicePursuitTarget& t = police->mPursuitTargets[i];
+            PolicePursuitTargetView t = police->mPursuitTargets[i];
             w.f[kWorldPursuitCriminal + i] = (int32_t)PedNetId(t.mCriminalPed);
             w.f[kWorldPursuitLevel + i] = t.mWantedLevel;
             w.f[kWorldPursuitState + i] = t.mState;
@@ -76,10 +64,10 @@ void net::engine::CaptureWorld(Snapshot& out)
             w.f[kWorldPursuitChased + i] = t.mIsActivelyChased;
         }
     }
-    w.f[kWorldIt] = gTagGame.mFugitive ? gTagGame.mFugitive->mPlayerIdx + 1 : 0;
+    w.f[kWorldIt] = gTagGame->mFugitive ? gTagGame->mFugitive->mPlayerIdx + 1 : 0;
     for (int i = 0; i < MAX_PLAYERS; i++)
     {
-        w.f[kWorldItTime + i] = gTagGame.mItTimeSecs[i];
+        w.f[kWorldItTime + i] = gTagGame->mItTimeSecs[i];
         w.f[kWorldLead + i] = SpawnLead(i);
     }
     out.entities.push_back(w);
@@ -109,14 +97,14 @@ void net::engine::ApplyWorld(const EntityState& w)
         r.mapChoice[i] = (uint8_t)w.f[kWorldMapChoice + i];
     }
     // The tag game's "it" is the server's, made the game's way (its weapons off, the arrow, "you're it")
-    Player* it = GetPlayer(w.f[kWorldIt] - 1);
-    if (it && it != gTagGame.mFugitive && gTagGame.IsTagGame())
+    PlayerPtr it = GetPlayer(w.f[kWorldIt] - 1);
+    if (it && it != gTagGame->mFugitive && gTagGame->IsTagGame())
     {
-        gTagGame.SetNewFugitive(it);
+        gTagGame->SetNewFugitive(it);
     }
     for (int i = 0; i < MAX_PLAYERS; i++)
     {
-        gTagGame.mItTimeSecs[i] = w.f[kWorldItTime + i];
+        gTagGame->mItTimeSecs[i] = w.f[kWorldItTime + i];
         SetSpawnLead(i, w.f[kWorldLead + i]);
     }
     if (gpMapRenderer)
@@ -127,7 +115,7 @@ void net::engine::ApplyWorld(const EntityState& w)
     }
     // The police's state as the server's, for what this game's cops, cop cars and HUD read; its crews stay this
     // game's (they are serviced in Police::Service, which runs on the server only)
-    if (Police* police = gPolice_7B8)
+    if (PolicePtr police = gPolice_7B8)
     {
         police->mMaxWantedLevel = w.f[kWorldPoliceLevel];
         police->mHighestCrewTypeInPursuit = w.f[kWorldPoliceCrewType];
@@ -135,7 +123,7 @@ void net::engine::ApplyWorld(const EntityState& w)
         police->mLastFiringEmergencyPed = NetIdPed((uint32_t)w.f[kWorldPoliceFiring]);
         for (int i = 0; i < MAX_PURSUIT_TARGETS; i++)
         {
-            PolicePursuitTarget& t = police->mPursuitTargets[i];
+            PolicePursuitTargetView t = police->mPursuitTargets[i];
             t.mCriminalPed = NetIdPed((uint32_t)w.f[kWorldPursuitCriminal + i]);
             t.mWantedLevel = w.f[kWorldPursuitLevel + i];
             t.mState = w.f[kWorldPursuitState + i];
@@ -148,7 +136,7 @@ void net::engine::ApplyWorld(const EntityState& w)
     PortRand::SetSeed((unsigned int)w.f[kWorldSeed]);
     // The traffic lights as the server's: each game ran its own from its start, so a client's cars waited at a red
     // the server's had as green (and were put back behind it by the next snapshot)
-    TrafficLights* lights = gTrafficLights_194;
+    TrafficLightsPtr lights = gTrafficLights_194;
     if (lights && gCarManager_6C && w.f[kWorldLights])
     {
         const u8 phase = (u8)(w.f[kWorldLights] & 0xF);
@@ -173,5 +161,5 @@ int net::engine::SnapshotGame(const Snapshot& snap)
 
 int net::engine::TagSeconds(int slot)
 {
-    return slot >= 0 && slot < MAX_PLAYERS ? gTagGame.mItTimeSecs[slot] : 0;
+    return slot >= 0 && slot < MAX_PLAYERS ? gTagGame->mItTimeSecs[slot] : 0;
 }

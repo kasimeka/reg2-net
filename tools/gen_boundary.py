@@ -48,6 +48,19 @@ ALIASES = {
     "T_gbh_DrawQuad": "void (*)(s32, STexture *, Vert *, s32)",
     "T_gbh_DrawFlatRect": "s32 (*)(Vert *, s32)",
 }
+# Globals the engine defines or declares itself (engine/netplay.cpp defines gNetPlay; engine/dev/checks.cpp declares
+# the grid's pools), which are the host's
+EXTRA_GLOBALS = {
+    "gNetPlay": "NetPlay",
+    "gGridCell_Pool": "GridCell_Pool *",
+    "gGridSpriteLink_Pool": "GridSpriteLink_Pool *",
+    "gNumDummyChars": "u8",
+    "gLightGrid": "Light **",
+}
+# Records the engine only sizes or allocates (engine/sound_pool.cpp): a view with its size alone
+EXTRA_VIEWS = {"SoundPosEntry"}
+# Default arguments the model can't read: methods a macro declares (Source/Pool.hpp's PORT_POOL_ROOM)
+DEFAULTS = {("PortFree", "upTo"): "PoolSize", ("PortRoom", "n"): "1"}
 # The hooks reG2's port/src/net_hooks.cpp doesn't start at zero
 HOOK_DEFAULTS = {"gPortNetPaceUs": "-1", "gPortTrafficCap": "16", "gPortSpawnPlayers": "1"}
 # reG2's port layer (port/src): the netcode's own state or host services, not the game's (hooks.hpp, host.hpp).
@@ -94,6 +107,11 @@ SCALARS = {
     "uint64_t": "uint64_t",
 }
 NETCODE_DIRS = ("engine", "session", "core", "transport", "dev")
+
+
+def anon(name: str) -> str:
+    """An anonymous record's name without its folder (one decomp's header path spelled two ways is one record)."""
+    return re.sub(r"\((anonymous \w+|unnamed \w+) at [^)]*?([^/]+:\d+:\d+)\)", r"(\1 at \2)", name)
 
 
 def ident(name: str) -> str:
@@ -173,7 +191,7 @@ def read_uses(path: Path) -> Uses:
             continue
         if not u["decl"].startswith("Source/"):
             continue
-        parts = u["name"].split("::")
+        parts = anon(u["name"]).split("::")
         owner, member = "::".join(parts[:-1]), parts[-1]
         if u["kind"] == "FIELD_DECL":
             out.fields[owner].add(member)
@@ -188,10 +206,12 @@ def read_uses(path: Path) -> Uses:
 
 class Gen:
     def __init__(self, model: dict, uses: Uses) -> None:
-        self.records: dict[str, dict] = dict(model["records"])
+        self.records: dict[str, dict] = {anon(k): v for k, v in model["records"].items()}
         self.enums: dict[str, dict] = model["enums"]
         self.functions: dict[str, dict] = model["functions"]
+        self.typedefs: dict[str, str] = {k: v["type"] for k, v in model.get("typedefs", {}).items()}
         self.uses = uses
+        self.uses.globals.update(EXTRA_GLOBALS)
         self.enum_spellings = {self.enum_spelling(e): e for e in self.enums}
         self.instances: dict[str, str] = {}  # instantiation spelling -> its template's name
         self.values = self.value_closure()
@@ -204,6 +224,9 @@ class Gen:
 
     def resolve(self, name: str, scope: str = "") -> str | None:
         """The record a name spells, from within <scope>: nested names first, then global ones, then templates."""
+        if name in self.typedefs and name not in self.records:
+            target = parse(self.typedefs[name])
+            return self.resolve(target.name, scope) if target.kind == "name" else None
         parts = scope.split("::") if scope else []
         while True:
             cand = "::".join(parts + [name])
@@ -232,15 +255,41 @@ class Gen:
                 {
                     **m,
                     "result": substitute(m["result"], binding),
-                    "params": [{**p, "type": substitute(p["type"], binding)} for p in m["params"]],
+                    "params": [
+                        {
+                            **p,
+                            "type": substitute(p["type"], binding),
+                            "resolved": substitute(self.default(m["name"], p), binding) if self.default(m["name"], p) else None,
+                        }
+                        for p in m["params"]
+                    ],
                 }
                 for m in t["methods"]
             ],
         }
         self.instances[spelling] = template
 
+    def anonymous(self, rec: str) -> list[str]:
+        """A record's anonymous unions and structs, whose members its code names as its own."""
+        return [k for k in self.records if k.startswith(rec + "::(anonymous ")]
+
+    @staticmethod
+    def default(method: str, param: dict) -> str | None:
+        if "resolved" in param:
+            return param["resolved"]
+        if (method, param["name"]) in DEFAULTS:
+            return DEFAULTS[(method, param["name"])]
+        d = param.get("default")
+        return d if d and not any(c in d for c in ";{}") and len(d) < 80 else None
+
     def used_fields(self, rec: str) -> set[str]:
-        return self.uses.fields.get(rec, set()) | self.uses.fields.get(self.instances.get(rec, "\0"), set())
+        out = self.uses.fields.get(rec, set()) | self.uses.fields.get(self.instances.get(rec, "\0"), set())
+        # A pool's element: the engine walks its free list (internal.hpp FreeSlots, a template the uses can't see into)
+        if any(re.fullmatch(rf"(Pool|PoolBasic)<{re.escape(rec)}, \d+>", i) for i in self.instances):
+            out |= {f["name"] for f in self.records[rec]["fields"] if f["name"] == "mpNext"}
+        for a in self.anonymous(rec):
+            out |= self.used_fields(a)
+        return out
 
     def used_methods(self, rec: str) -> set[str]:
         return self.uses.methods.get(rec, set()) | self.uses.methods.get(self.instances.get(rec, "\0"), set())
@@ -296,7 +345,7 @@ class Gen:
     def view_closure(self) -> list[str]:
         roots = set()
         for owner in set(self.uses.fields) | set(self.uses.methods):
-            if owner in self.records and not self.records[owner].get("template_params"):
+            if owner in self.records and not self.records[owner].get("template_params") and "(anonymous " not in owner:
                 roots.add(owner)
         for t in self.uses.globals.values():
             roots |= {r for r, _ in self.records_in(parse(t), "")}
@@ -304,6 +353,7 @@ class Gen:
             d = self.functions.get(f)
             for p in (d["result"], *[p["type"] for p in d["params"]]) if d else ():
                 roots |= {r for r, _ in self.records_in(parse(p), "")}
+        roots |= EXTRA_VIEWS
         views: set[str] = set()
         todo = [r for r in roots if r not in self.values | HAND_VALUES | PORT_RECORDS]
         while todo:
@@ -312,7 +362,7 @@ class Gen:
                 continue
             views.add(v)
             r = self.records[v]
-            todo += [b for b in r["bases"] if b in self.records and b not in views]
+            todo += [rb for b in r["bases"] if (rb := self.resolve(b)) and rb not in views]
             types = [f["type"] for f in r["fields"] if f["name"] in self.used_fields(v)]
             for m in r["methods"]:
                 if m["name"] in self.used_methods(v):
@@ -336,12 +386,15 @@ class Gen:
             inner = t.inner
             if inner.kind == "array":
                 return self.lib(inner, scope, f"(&{decl})")
+            rec = self.resolve(inner.name, scope) if inner.kind == "name" else None
+            if rec in self.views:  # a reference to a game object is its view, by value (as tools/port_net.py has it)
+                return f"{ident(rec)}View{' ' + decl if decl else ''}"
             return f"{'const ' if inner.const else ''}{self.lib(inner, scope)}&{' ' + decl if decl else ''}"
         if t.kind == "ptr":
             inner = t.inner
             rec = self.resolve(inner.name, scope) if inner.kind == "name" else None
             if rec in self.views:
-                base = f"{ident(rec)}Ref"
+                base = f"{ident(rec)}Ptr"
             elif inner.kind == "ptr":
                 base = f"{self.lib(inner, scope)}*"
             elif inner.kind == "fn":
@@ -352,6 +405,8 @@ class Gen:
                 base = "void*"
             return f"{base}{' ' + decl if decl else ''}"
         n = t.name
+        if n in self.typedefs and n not in SCALARS and n not in self.records:
+            return self.lib(parse(self.typedefs[n]), scope, decl)
         if n in SCALARS:
             base = SCALARS[n]
         elif n in PORT_RECORDS:
@@ -433,7 +488,10 @@ class Gen:
 
     def members(self, rec: str) -> list[dict]:
         wanted = self.used_fields(rec)
-        return [f for f in self.records[rec]["fields"] if f["name"] in wanted]
+        fields = list(self.records[rec]["fields"])
+        for a in self.anonymous(rec):
+            fields += self.members(a)
+        return [f for f in fields if f["name"] in wanted]
 
     def methods(self, rec: str) -> list[dict]:
         wanted = self.used_methods(rec)
@@ -455,8 +513,8 @@ class Gen:
                 return
             visiting.add(v)
             for b in self.records[v]["bases"]:
-                if b in self.views:
-                    visit(b)
+                if self.resolve(b) in self.views:
+                    visit(self.resolve(b))
             for f in self.members(v):
                 for rec, by_value in self.records_in(parse(f["type"]), v):
                     if by_value and rec in self.views:
@@ -492,7 +550,7 @@ class Gen:
         tables = ["// Each class's layout (the host's offset of each member the engine reads) and operations."]
         views = []
         for v in self.views:
-            handles.append(f"struct {ident(v)}View;\nusing {ident(v)}Ref = Handle<{ident(v)}View>;")
+            handles.append(f"struct {ident(v)}View;\nusing {ident(v)}Ptr = Handle<{ident(v)}View>;")
         for v in self.view_order():
             n = ident(v)
             lay = "".join(f"    uint32_t {f['name']};\n" for f in self.members(v))
@@ -501,11 +559,12 @@ class Gen:
             body = [self.member_decl(v, f) for f in self.members(v)]
             for m in self.methods(v):
                 ps = [(parse(p["type"]), p["name"] or f"a{i}") for i, p in enumerate(m["params"])]
-                self_t = [] if m["static"] else [f"{n}Ref"]
+                defaults = [self.default(m["name"], p) for p in m["params"]]
+                self_t = [] if m["static"] else [f"{n}Ptr"]
                 ops.append(f"    {self.lib(parse(m['result']), v, '(*' + m['slot'] + ')')}({', '.join(self_t + [self.lib(p, v) for p, _ in ps])});")
-                sig = ", ".join(self.lib(p, v, a) for p, a in ps)
+                sig = ", ".join(self.lib(p, v, a) + (f" = {d}" if d else "") for (p, a), d in zip(ps, defaults))
                 args = ", ".join(a for _, a in ps)
-                call = args if m["static"] else (f"{n}Ref(self)" + (", " + args if args else ""))
+                call = args if m["static"] else (f"{n}Ptr(self)" + (", " + args if args else ""))
                 res = self.lib(parse(m["result"]), v)
                 ret = "" if res == "void" else "return "
                 if m["static"]:
@@ -513,15 +572,26 @@ class Gen:
                 else:
                     body.append(f"    {res} {m['name']}({sig}) const\n    {{\n        {ret}Ops().{n}.{m['slot']}({call});\n    }}")
             tables.append(f"struct {n}Ops\n{{\n" + "\n".join(ops) + ("\n" if ops else "") + "};")
-            base_views = [b for b in self.records[v]["bases"] if b in self.views]
+            base_views = [self.resolve(b) for b in self.records[v]["bases"] if self.resolve(b) in self.views]
             inherit = (" : " + ", ".join(f"{ident(b)}View" for b in base_views)) if base_views else ""
             init = ", ".join([f"{ident(b)}View(p)" for b in base_views] + ["self(p)"])
+            nested = []
+            for en, e in sorted(self.enums.items()):
+                if not en.startswith(v + "::") or "::" in en[len(v) + 2 :].split("(")[0]:
+                    continue
+                under = SCALARS.get(e["underlying"], e["underlying"])
+                consts = ", ".join(f"{c['name']} = {c['value']}" for c in e["constants"])
+                inner = en[len(v) + 2 :]
+                label = "" if inner.startswith("(") else inner + " "
+                nested.append(f"    enum {label}: {under}\n    {{\n        {consts}\n    }};")
             views.append(
                 f"// {v}\nstruct {n}View{inherit}\n{{\n    void* self;\n    explicit {n}View(void* p) : {init}\n    {{\n    }}\n"
                 f"    {n}View* operator->()\n    {{\n        return this;\n    }}\n"
                 f"    static uint32_t Size()\n    {{\n        return Layouts().{n}.size;\n    }}\n"
-                + "\n".join(body)
-                + ("\n" if body else "")
+                f"    // An embedded object's address (reG2's &player->mCamera): its handle\n"
+                f"    {n}Ptr operator&() const\n    {{\n        return {n}Ptr(self);\n    }}\n"
+                + "\n".join(nested + body)
+                + ("\n" if body or nested else "")
                 + "};"
             )
         return handles, tables, views
@@ -550,9 +620,9 @@ class Gen:
                 continue
             p = parse(t)
             if p.kind == "ptr" and p.inner.kind == "name" and self.resolve(p.inner.name) in self.views:
-                out.append(f"inline constexpr GlobalPtr<{ident(self.resolve(p.inner.name))}Ref, &GlobalTable::{g}> {g}{{}};")
+                out.append(f"inline constexpr GlobalPtr<{ident(self.resolve(p.inner.name))}Ptr, &GlobalTable::{g}> {g}{{}};")
             elif p.kind == "name" and self.resolve(p.name) in self.views:
-                out.append(f"inline constexpr GlobalObject<{ident(self.resolve(p.name))}Ref, &GlobalTable::{g}> {g}{{}};")
+                out.append(f"inline constexpr GlobalObject<{ident(self.resolve(p.name))}Ptr, &GlobalTable::{g}> {g}{{}};")
             elif p.kind == "array":
                 out.append(f"inline constexpr GlobalValue<{self.lib(p)}, &GlobalTable::{g}> {g}{{}};")
             else:

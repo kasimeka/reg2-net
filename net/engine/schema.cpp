@@ -2,10 +2,11 @@
 // Fix16 raw values (14 fraction bits): x and y below 256 blocks fit 22 bits, z below 8 blocks 17 bits; angles are
 // Ang16 (0..1439), 11 bits. So what a client gets is exactly the server's value.
 #include "internal.hpp"
-#include "Source/Player.hpp"
 #include <deque>
 #include <stdio.h>
 #include <string>
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 void net::engine::PhaseRecordFields(std::vector<net::FieldDesc>& out)
 {

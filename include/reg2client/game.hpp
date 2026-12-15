@@ -3,6 +3,7 @@
 #include "ang16.hpp"
 #include "decomp.hpp"
 #include "fix16.hpp"
+#include "game_macros.hpp"
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -24,6 +25,11 @@ class Handle
     {
         return View(mObject);
     }
+    // reG2's *ped: the object itself (a view of it)
+    View operator*() const
+    {
+        return View(mObject);
+    }
     constexpr explicit operator bool() const
     {
         return mObject != nullptr;
@@ -32,11 +38,37 @@ class Handle
     {
         return mObject;
     }
+    // reG2's casts of a pointer ((void*)ped in its logs, (unsigned char*)player, (const char*)cell): the host's object
+    template <class T>
+    constexpr explicit operator T*() const
+    {
+        return static_cast<T*>(mObject);
+    }
+    // reG2's identity uses of a pointer: a const void* key, an owner compared, fwrite's source
+    constexpr operator const void*() const
+    {
+        return mObject;
+    }
     friend constexpr bool operator==(Handle, Handle) = default;
     friend constexpr auto operator<=>(Handle, Handle) = default;
     friend constexpr bool operator==(Handle h, std::nullptr_t)
     {
         return h.mObject == nullptr;
+    }
+    // reG2's pointer arithmetic over an array of the game's records (a train's index in its array): records are the
+    // host's size apart
+    friend Handle operator+(Handle h, ptrdiff_t n)
+    {
+        return Handle(static_cast<unsigned char*>(h.mObject) + n * static_cast<ptrdiff_t>(View::Size()));
+    }
+    friend Handle operator-(Handle h, ptrdiff_t n)
+    {
+        return h + -n;
+    }
+    friend ptrdiff_t operator-(Handle a, Handle b)
+    {
+        return (static_cast<unsigned char*>(a.mObject) - static_cast<unsigned char*>(b.mObject)) /
+               static_cast<ptrdiff_t>(View::Size());
     }
 
   private:
@@ -83,6 +115,8 @@ struct Game
     // The game's sine and cosine tables (Fix16 per 1/4 degree, 1440 each): Ang16's arithmetic reads them
     const Fix16* sinTable;
     const Fix16* cosTable;
+    // The sound's channels (reG2's SOUND_CHANNELS: 32, the original's 16)
+    int soundChannels;
 };
 
 inline const LayoutTable& Layouts()

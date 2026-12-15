@@ -3,25 +3,21 @@
 // server's at every snapshot: starts it the game's way, writes its timer, or cancels its own; and holds the fatal ends of
 // its own (GuardPhases, ClientPedMayDie) for the server's death (KillNow).
 #include "internal.hpp"
-#include "Source/Car.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/char_anim_state_more.hpp"
-#include "Source/Ped.hpp"
-#include "Source/char.hpp"
-#include "Source/sprite.hpp"
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {
 using namespace net::engine;
 using net::EntityState;
 
-bool InPhase(const Ped* ped, s32 state2)
+bool InPhase(PedPtr ped, s32 state2)
 {
     return ped->mPedState1 == ped_state_1::immobilized_8 && ped->mPedState2 == state2;
 }
 } // namespace
 
-int32_t net::engine::PhaseOf(const Ped* ped)
+int32_t net::engine::PhaseOf(PedPtr ped)
 {
     if (ThrowOf(ped))
     {
@@ -55,9 +51,9 @@ int32_t net::engine::PhaseTimer(const int32_t* f)
 }
 
 // On its feet as a live electrocuted ped gets up, its sinking's shrink undone (a ped's sprite has no visual shape)
-void net::engine::CancelPhase(Ped* ped)
+void net::engine::CancelPhase(PedPtr ped)
 {
-    Char* c = ped->mGameObject;
+    CharPtr c = ped->mGameObject;
     ped->mPedState1 = ped_state_1::walking_0;
     ped->mPedState2 = ped_state_2::ped2_walking_0;
     ped->mShockCounter = 0;
@@ -67,7 +63,7 @@ void net::engine::CancelPhase(Ped* ped)
     c->mCharState = Char_B4_state::Walking_1;
     c->mStateInitPending = false;
     c->mTargetCar = NULL; // a door's car, read at the door only (Char::UpdateImmobilized)
-    Sprite* s = c->mSpritePtr;
+    SpritePtr s = c->mSpritePtr;
     if (s && s->mpVisualShape)
     {
         gSpriteShapePool->Remove(s->mpVisualShape);
@@ -75,14 +71,14 @@ void net::engine::CancelPhase(Ped* ped)
     }
 }
 
-void net::engine::CapturePhases(const Ped* ped, EntityState& e, int base)
+void net::engine::CapturePhases(PedPtr ped, EntityState& e, int base)
 {
     const int32_t phase = PhaseOf(ped);
     if (!phase)
     {
         return;
     }
-    const Char* c = ped->mGameObject;
+    CharPtr c = ped->mGameObject;
     int32_t* f = &e.f[base];
     f[kPhase] = phase | (c->mStateInitPending ? kPhaseInit : 0);
     switch (phase)
@@ -105,10 +101,10 @@ void net::engine::CapturePhases(const Ped* ped, EntityState& e, int base)
     CaptureThrow(ped, e, base);
 }
 
-void net::engine::GuardPhases(Ped* ped)
+void net::engine::GuardPhases(PedPtr ped)
 {
     GuardThrow(ped);
-    Char* c = ped->mGameObject;
+    CharPtr c = ped->mGameObject;
     // Thrown without its object (gone: GuardPeds), its char kills it where it lies (Char::UpdateImmobilized): lying instead
     const s32 s2 = ped->mPedState2;
     if (c && !ped->mCar && ped->mPedState1 == ped_state_1::immobilized_8 && s2 >= ped_state_2::knocked_recover_24 &&
@@ -140,21 +136,21 @@ void net::engine::GuardPhases(Ped* ped)
     }
 }
 
-void net::engine::ApplyPhases(Ped* ped, const EntityState& e, int base, bool deadThere, Car* seat)
+void net::engine::ApplyPhases(PedPtr ped, const EntityState& e, int base, bool deadThere, CarPtr seat)
 {
     const int32_t* f = &e.f[base];
     const int32_t there = deadThere ? kPhaseNone : f[kPhase] & 7;
     if (ped->mCar)
     {
         // Pulled out there of the car it sits in here: before the seat is settled (that would put it out walking)
-        Car* car = RefCar(f[kPhaseCar]);
+        CarPtr car = RefCar(f[kPhaseCar]);
         if (there == kPhaseDoor && car && car == ped->mCar)
         {
             StartPulledOut(ped, car, f[kPhaseTimer] >> 2 & 3, Raw(e.f[kPedX]), Raw(e.f[kPedY]), Raw(e.f[kPedZ]));
         }
         return;
     }
-    Char* c = ped->mGameObject;
+    CharPtr c = ped->mGameObject;
     if (!c || ped->isDead())
     {
         return;
@@ -225,7 +221,7 @@ void net::engine::ApplyPhases(Ped* ped, const EntityState& e, int base, bool dea
                 c->mTimer = (u16)timer;
                 break;
             case kPhaseDoor:
-                if (Car* car = RefCar(f[kPhaseCar]))
+                if (CarPtr car = RefCar(f[kPhaseCar]))
                 {
                     c->mAnimationFrame = (u8)(timer & 3);
                     c->mFrameTimer = (s8)(timer >> 4 & 7);

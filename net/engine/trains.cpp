@@ -3,16 +3,9 @@
 // train i: the entity maps its carriages to the server's car ids and puts the server's state into it. Only the lead
 // carriage is in the car pool's list; the wagons follow it in its update (Car::TrainUpdate).
 #include "internal.hpp"
-#include "Source/Car.hpp"
-#include "Source/CarAI.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/PublicTransport.hpp"
-#include "Source/SpriteGrid.hpp"
-#include "Source/map_0x370.hpp"
-#include "Source/explosion_type.hpp"
-#include "Source/sprite.hpp"
 #include <stdio.h>
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -24,13 +17,13 @@ const int kTrains = 10; // PublicTransport::mTrainArray
 const int kStations = 100; // PublicTransport::mStations
 
 // A train in use: made at a station, its lead and every wagon there (the game never frees one)
-Train* LiveTrain(int i)
+TrainPtr LiveTrain(int i)
 {
     if (!gPublicTransport_181C || i < 0 || i >= kTrains)
     {
         return NULL;
     }
-    Train* t = &gPublicTransport_181C->mTrainArray[i];
+    TrainPtr t = &gPublicTransport_181C->mTrainArray[i];
     if (t->mAllocState != 2 || !t->mCarriages[0] || t->mWagonCount > kTrainCarriages - 1)
     {
         return NULL;
@@ -45,34 +38,34 @@ Train* LiveTrain(int i)
     return t;
 }
 
-int StationIndex(const TrainStation* s)
+int StationIndex(TrainStationPtr s)
 {
-    const TrainStation* first = gPublicTransport_181C->mStations;
+    TrainStationPtr first = gPublicTransport_181C->mStations;
     return s && s >= first && s < first + kStations ? (int)(s - first) : -1;
 }
 
-int TrainIndex(const Train* t)
+int TrainIndex(TrainPtr t)
 {
-    const Train* first = gPublicTransport_181C->mTrainArray;
+    TrainPtr first = gPublicTransport_181C->mTrainArray;
     return t && t >= first && t < first + kTrains ? (int)(t - first) : -1;
 }
 
 // The cab isn't the lead: the train reversed (Train::ReassignTrainHead swaps the lead and the last wagon)
-bool Reversed(const Train* t)
+bool Reversed(TrainPtr t)
 {
     return t->mCarriages[0]->mCarInfoIdx != car_model_enum::TRAINCAB;
 }
 
 // The server's train reversed and this one not, or the other way: swapped as the game swaps them. The game's swap
 // reads both ends' physics and the lead's driver (the traffic driver, or the player driving it)
-bool MatchReversed(Train* t, bool there)
+bool MatchReversed(TrainPtr t, bool there)
 {
     if (Reversed(t) == there)
     {
         return true;
     }
-    Car* lead = t->mCarriages[0];
-    Car* last = t->mCarriages[t->mWagonCount];
+    CarPtr lead = t->mCarriages[0];
+    CarPtr last = t->mCarriages[t->mWagonCount];
     if (!t->mWagonCount || !lead->mPhysics || !last->mPhysics)
     {
         return false;
@@ -87,13 +80,13 @@ bool MatchReversed(Train* t, bool there)
 
 // The lead's driver as the server has it: whether a player drives decides the train's state (PublicTransportService). A
 // ped driving it gets in by its own entity; the traffic driver stands in until then
-void MatchDriver(Car* lead, int there)
+void MatchDriver(CarPtr lead, int there)
 {
-    Ped* here = lead->mDriver;
+    PedPtr here = lead->mDriver;
     if (there >= kTrainDriverPlayer)
     {
-        Player* p = GetPlayer(there - kTrainDriverPlayer);
-        Ped* ped = p && p->mInUse ? p->mPlayerPed : NULL;
+        PlayerPtr p = GetPlayer(there - kTrainDriverPlayer);
+        PedPtr ped = p && p->mInUse ? p->mPlayerPed : NULL;
         if (ped && here != ped)
         {
             lead->mDriver = ped; // as ReassignTrainHead hands it over: the ped's own car stays as it is
@@ -111,20 +104,20 @@ void MatchDriver(Car* lead, int there)
 
 // Its wagons behind its lead, as the lead's update puts them (Car::UpdateTrainCarriagesOnTrack, without the doors and
 // timers it services): a lead moved by a snapshot isn't apart from them until its next update
-void PlaceWagons(Train* t)
+void PlaceWagons(TrainPtr t)
 {
-    const Sprite* ls = t->mCarriages[0]->mCarSprite;
+    SpritePtr ls = t->mCarriages[0]->mCarSprite;
     Fix16 x = ls->mXy.x, y = ls->mXy.y, z = ls->mZpos, speed;
     const bool forward = gPublicTransport_181C->GetTrainSpeed(t->mCarriages[0], &speed);
     for (int k = 1; k <= t->mWagonCount; k++)
     {
         s32 dir = forward ? gMap_0x370->AdvanceAlongRailwayChecked(&x, &y, &z, Fix16(2)) : gMap_0x370->AdvanceAlongRailway(&x, &y, &z, Fix16(2));
-        Car* c = t->mCarriages[k];
+        CarPtr c = t->mCarriages[k];
         if (c->mDespawnStatus == car_despawn_status::despawning_5)
         {
             continue; // out of the collision grid (Car::TrainUpdate)
         }
-        Sprite* s = c->mCarSprite;
+        SpritePtr s = c->mCarSprite;
         gSpriteGrid_1->RemoveFromRegionBuckets(s);
         s->set_xyz_lazy(x, y, z);
         s->set_ang_lazy(ReturnAngleFromRoadDirection(dir));
@@ -150,11 +143,11 @@ bool WalkStartsOnBlocks(Fix16 x, Fix16 y, Fix16 z, bool dontFlip)
 
 // A train's place on a railway, with a block under it, and within 16 blocks of where it is here: its wagons are
 // placed along the rails from it (Map_0x370::SnapZToRailway and AdvanceAlongRailway read the blocks unchecked)
-bool OnRails(const Train* t, const net::EntityState& e)
+bool OnRails(TrainPtr t, const net::EntityState& e)
 {
     using namespace net::engine;
     const Fix16 x = Raw(e.f[kTrainX]), y = Raw(e.f[kTrainY]), z = Raw(e.f[kTrainZ]);
-    const Sprite* lead = t->mCarriages[0]->mCarSprite;
+    SpritePtr lead = t->mCarriages[0]->mCarSprite;
     if (Fix16::MaxAbsDistance(lead->mXy.x, lead->mXy.y, x, y) > Fix16(16))
     {
         return false;
@@ -184,13 +177,13 @@ void net::engine::CaptureTrains(Snapshot& out)
 {
     for (int i = 0; i < kTrains; i++)
     {
-        const Train* t = LiveTrain(i);
+        TrainPtr t = LiveTrain(i);
         if (!t)
         {
             continue;
         }
         EntityState e = Entity(kTrainIdBase + (uint32_t)i, kEntityTrain);
-        const Car* lead = t->mCarriages[0];
+        CarPtr lead = t->mCarriages[0];
         PutPosition(e, lead->mCarSprite);
         e.f[kTrainWagons] = t->mWagonCount;
         e.f[kTrainReversed] = Reversed(t);
@@ -202,15 +195,15 @@ void net::engine::CaptureTrains(Snapshot& out)
         e.f[kTrainPassengerTimer] = t->mPassengerTimer;
         e.f[kTrainPassengerCount] = t->mPassengerCount;
         e.f[kTrainSpeed] = lead->mAI ? lead->mAI->mSpeed.mValue : 0;
-        const Ped* d = lead->mDriver;
+        PedPtr d = lead->mDriver;
         e.f[kTrainDriver] = !d ? kDriverNone : IsSpareDriver(d) ? kDriverTraffic : d->mPlayer ? kTrainDriverPlayer + d->mPlayer->mPlayerIdx : kDriverPed;
-        const TrainStation* s = t->mStation;
+        TrainStationPtr s = t->mStation;
         e.f[kTrainStation] = StationIndex(s) + 1;
         e.f[kTrainPlatform] = s ? s->mPlatformState : 0;
         e.f[kTrainStopped] = s ? TrainIndex(s->mpStoppedTrain) + 1 : 0;
         for (int k = 0; k < kTrainCarriages; k++)
         {
-            const Car* c = k <= t->mWagonCount ? t->mCarriages[k] : NULL;
+            CarPtr c = k <= t->mWagonCount ? t->mCarriages[k] : NULL;
             e.f[kTrainCar0 + k] = CarRef(c);
             e.f[kTrainDamage0 + k] = c ? c->mDamage : 0;
             e.f[kTrainTimer0 + k] = (uint8_t)t->mExplosionTimers[k]; // -1: none
@@ -219,11 +212,11 @@ void net::engine::CaptureTrains(Snapshot& out)
     }
 }
 
-void net::engine::TrainCars(std::vector<Car*>& out)
+void net::engine::TrainCars(std::vector<CarPtr>& out)
 {
     for (int i = 0; i < kTrains; i++)
     {
-        if (const Train* t = LiveTrain(i))
+        if (TrainPtr t = LiveTrain(i))
         {
             for (int k = 0; k <= t->mWagonCount; k++)
             {
@@ -233,10 +226,10 @@ void net::engine::TrainCars(std::vector<Car*>& out)
     }
 }
 
-bool net::engine::ApplyTrain(const EntityState& e, std::vector<std::pair<uint32_t, Car*>>& carriages)
+bool net::engine::ApplyTrain(const EntityState& e, std::vector<std::pair<uint32_t, CarPtr>>& carriages)
 {
     carriages.clear();
-    Train* t = LiveTrain((int)(e.id - kTrainIdBase));
+    TrainPtr t = LiveTrain((int)(e.id - kTrainIdBase));
     if (!t || t->mWagonCount != e.f[kTrainWagons] || !MatchReversed(t, e.f[kTrainReversed] != 0) || !OnRails(t, e))
     {
         gMismatched++;
@@ -262,7 +255,7 @@ bool net::engine::ApplyTrain(const EntityState& e, std::vector<std::pair<uint32_
     {
         t->mStation = &gPublicTransport_181C->mStations[station];
     }
-    if (TrainStation* s = t->mStation)
+    if (TrainStationPtr s = t->mStation)
     {
         s->mPlatformState = e.f[kTrainPlatform];
         s->mpStoppedTrain = LiveTrain(e.f[kTrainStopped] - 1);
@@ -274,7 +267,7 @@ bool net::engine::ApplyTrain(const EntityState& e, std::vector<std::pair<uint32_
     // Damage: an explosion the server had is carried out as SetCarState does; a wreck of this game's own stays
     for (int k = 0; k <= t->mWagonCount; k++)
     {
-        Car* c = t->mCarriages[k];
+        CarPtr c = t->mCarriages[k];
         const bool there = e.f[kTrainDamage0 + k] >= 32000;
         if (there && !IsWrecked(c))
         {
@@ -287,7 +280,7 @@ bool net::engine::ApplyTrain(const EntityState& e, std::vector<std::pair<uint32_
     }
     // The lead where the server has it, a player in it or not (the snapshot's car entity has it too, but only near this
     // client's player), and its wagons behind it
-    Car* lead = t->mCarriages[0];
+    CarPtr lead = t->mCarriages[0];
     MoveCar(lead, Raw(e.f[kTrainX]), Raw(e.f[kTrainY]), Raw(e.f[kTrainZ]), Angle(e.f[kTrainRot]));
     PlaceWagons(t);
     if (lead->mAI)
@@ -302,8 +295,8 @@ void net::engine::GuardTrains()
 {
     for (int i = 0; i < kTrains; i++)
     {
-        Train* t = LiveTrain(i);
-        Ped* d = t ? t->mCarriages[0]->mDriver : NULL;
+        TrainPtr t = LiveTrain(i);
+        PedPtr d = t ? t->mCarriages[0]->mDriver : NULL;
         if (!d || !d->mPlayer || d->mCar == t->mCarriages[0])
         {
             continue;

@@ -39,10 +39,10 @@ unsigned int PortRand::gCalls;
 void (*PortRand::gLog)(void* caller, bool owned);
 
 // The owners' draws (owner.hpp)
-unsigned int (*PortRand::gPedKey)(PedRef p);
-unsigned int (*PortRand::gCarKey)(CarRef c);
-unsigned int (*PortRand::gObjectKey)(ObjectRef o);
-unsigned char* (*PortRand::gObjectMade)(ObjectRef o);
+unsigned int (*PortRand::gPedKey)(PedPtr p);
+unsigned int (*PortRand::gCarKey)(CarPtr c);
+unsigned int (*PortRand::gObjectKey)(ObjectPtr o);
+unsigned char* (*PortRand::gObjectMade)(ObjectPtr o);
 bool PortRand::gOwned;
 void (*PortRand::gTickHook)();
 namespace
@@ -79,22 +79,22 @@ PortRand::Scope::Scope(unsigned int serviceKey)
     Enter(gOwned ? serviceKey : 0);
 }
 
-PedRef PortRand::gLastPed;
-CarRef PortRand::gLastCar;
+PedPtr PortRand::gLastPed;
+CarPtr PortRand::gLastCar;
 
-PortRand::Scope::Scope(PedRef p)
+PortRand::Scope::Scope(PedPtr p)
 {
     gLastPed = p;
     Enter(gPedKey ? gPedKey(p) : 0);
 }
 
-PortRand::Scope::Scope(CarRef c)
+PortRand::Scope::Scope(CarPtr c)
 {
     gLastCar = c;
     Enter(gCarKey ? gCarKey(c) : 0);
 }
 
-PortRand::Scope::Scope(ObjectRef o)
+PortRand::Scope::Scope(ObjectPtr o)
 {
     const unsigned int key = gObjectKey ? gObjectKey(o) : 0;
     mActive = key != 0;

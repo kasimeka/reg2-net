@@ -1,20 +1,13 @@
 // port/net (port/docs/netcode.md, "Sound on a client"): a client's sound in one log line, from the game's requests to
 // the mixer's output, so that a client that hears nothing can tell where its sounds stop.
-#include "Source/Camera.hpp"
-#include "Source/Car.hpp"
-#include "Source/Game.hpp"
-#include "Source/GameSession.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/SoundObject.hpp"
-#include "Source/cSampleManager.hpp"
-#include "Source/sound_obj.hpp"
 #include "internal.hpp"
-#include "port/src/net_hooks.hpp"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <string>
+#include "reg2client/game.hpp"
+#include "reg2client/hooks.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -41,21 +34,21 @@ std::string Kinds(const u32* r)
 // Whose camera the listener's entity follows: "p4 view", "p4 game", "p4 aux", else what it is
 std::string ListenerCamera()
 {
-    const sound_obj& s = gSound_obj;
+    sound_objView s = gSound_obj;
     if (!s.mType5Idx)
     {
         return "none";
     }
-    const AudioEntity& e = s.mAudioEntities[s.mType5Idx];
+    AudioEntityView e = s.mAudioEntities[s.mType5Idx];
     if (!e.mbUsed || !e.mpObj || e.mpObj->mObjectType != SoundObjectTypeEnum::Camera_0xBC_5)
     {
         return "entity " + std::to_string(s.mType5Idx) + " not a camera's (used " + std::to_string(e.mbUsed) + ")";
     }
-    const Camera* c = e.mpObj->mpAny.pCamera_0xBC;
-    Game* g = gGame_0x40;
+    CameraPtr c = e.mpObj->mpAny.pCamera_0xBC;
+    GamePtr g = gGame_0x40;
     for (u32 i = 0; g && c && i < g->mNumPlayers; i++)
     {
-        const Player* p = g->mPlayers[i];
+        PlayerPtr p = g->mPlayers[i];
         const char* which = !p      ? NULL :
             c == &p->mViewCamera    ? "view" :
             c == &p->mGameCamera    ? "game" :
@@ -72,7 +65,7 @@ std::string ListenerCamera()
 // broken ones (unused, no object, an unknown kind) can't ask for anything
 std::string Entities()
 {
-    const sound_obj& s = gSound_obj;
+    sound_objView s = gSound_obj;
     u32 spr = 0, wpn = 0, other = 0, muted = 0, broken = 0;
     for (u32 j = 0; j < s.m444CNAudioEntitiesCount && j < 1020; j++)
     {
@@ -102,22 +95,22 @@ void net::engine::PrintSoundDiag(const char* when)
         return;
     }
     PortSoundStats& st = gPortSoundStats;
-    const sound_obj& s = gSound_obj;
+    sound_objView s = gSound_obj;
     s32 samples = 0;
     for (s32 i = 0; i < 320; i++)
     {
-        samples += gSampManager.GetSampleLength(i) != 0;
+        samples += gSampManager->GetSampleLength(i) != 0;
     }
-    const char* style = gGameSession.GetStyleName();
+    const char* style = gGameSession->GetStyleName();
     const char* slash = style ? strrchr(style, '\\') : NULL;
     // The listener against the local player's ped (or its car), in blocks
     float lx = s.mListenerX.ToFloat(), ly = s.mListenerY.ToFloat(), px = 0, py = 0;
-    Game* g = gGame_0x40;
-    const Player* local = g ? g->mLocalPlayer : NULL;
-    const Ped* ped = local ? local->mPlayerPed : NULL;
+    GamePtr g = gGame_0x40;
+    PlayerPtr local = g ? g->mLocalPlayer : NULL;
+    PedPtr ped = local ? local->mPlayerPed : NULL;
     if (ped)
     {
-        Car* car = ped->get_car();
+        CarPtr car = ped->get_car();
         Fix16 x, y, z;
         if (car)
         {
@@ -176,7 +169,7 @@ void net::engine::PrintSoundDiag(const char* when)
            slash     ? slash + 1 :
                style ? style :
                        "-",
-           gSampManager.PortBankLoaded() ? "loaded" : "NOT loaded",
+           gSampManager->PortBankLoaded() ? "loaded" : "NOT loaded",
            samples,
            lx,
            ly,

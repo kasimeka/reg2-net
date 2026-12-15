@@ -3,15 +3,11 @@
 // dedicated server can't come back from; so the game gets neither (StartNetworkGame) and the server ends a round
 // itself (session/server.cpp), here: scores, weapons and power-ups gone, everyone at a restart zone.
 #include "internal.hpp"
-#include "../../src/cd_scripts.hpp"
-#include "Source/Game.hpp"
-#include "Source/GameSession.hpp"
-#include "Source/Hud.hpp"
-#include "Source/Player.hpp"
-#include "Source/TagGame.hpp"
-#include "Source/hud_message_priority.hpp"
 #include <stdio.h>
 #include <string.h>
+#include "reg2client/host.hpp"
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 net::engine::Round& net::engine::CurrentRound()
 {
@@ -24,7 +20,7 @@ void net::engine::NewRound()
     for (int i = 0; i < PlayerCount() && i < MAX_PLAYERS; i++)
     {
         FreshScores(i); // every slot's (a new map's game starts before the map script made the players' peds)
-        Player* p = InGamePed(i) ? GetPlayer(i) : NULL;
+        PlayerPtr p = InGamePed(i) ? GetPlayer(i) : NULL;
         if (p)
         {
             p->UnloadCarWeapons();
@@ -34,8 +30,8 @@ void net::engine::NewRound()
         }
     }
     // A tag game's "it" again as at a game's start: the first player's, at the next tick (TagGame::ExecuteGamemodeTick)
-    gTagGame.mFugitive = NULL;
-    gTagGame.mTickTimer = 0;
+    gTagGame->mFugitive = NULL;
+    gTagGame->mTickTimer = 0;
 }
 
 namespace

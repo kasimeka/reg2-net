@@ -30,23 +30,23 @@ enum Service
 };
 
 // Set by the netcode: the owner key of a ped or a car, the server's net id (0: none, the game's stream)
-extern unsigned int (*gPedKey)(PedRef p);
-extern unsigned int (*gCarKey)(CarRef c);
-extern unsigned int (*gObjectKey)(ObjectRef o); // an object's prediction key (NextObjectKey), 0: none
-extern unsigned char* (*gObjectMade)(ObjectRef o); // how many keyed objects it made in its life, kept in it
+extern unsigned int (*gPedKey)(PedPtr p);
+extern unsigned int (*gCarKey)(CarPtr c);
+extern unsigned int (*gObjectKey)(ObjectPtr o); // an object's prediction key (NextObjectKey), 0: none
+extern unsigned char* (*gObjectMade)(ObjectPtr o); // how many keyed objects it made in its life, kept in it
 extern bool gOwned; // a network game: services own their draws too
 // The last ped and car whose update started (PedPool and CarPool: Pool::UpdatePool), for the crash report
-extern PedRef gLastPed;
-extern CarRef gLastCar;
+extern PedPtr gLastPed;
+extern CarPtr gLastCar;
 
 // The owner for the scope's lifetime (the one before it after)
 class Scope
 {
   public:
     explicit Scope(unsigned int serviceKey);
-    explicit Scope(PedRef p);
-    explicit Scope(CarRef c);
-    explicit Scope(ObjectRef o); // a predicted object's (with a key) draws are its own; one without, the game's stream
+    explicit Scope(PedPtr p);
+    explicit Scope(CarPtr c);
+    explicit Scope(ObjectPtr o); // a predicted object's (with a key) draws are its own; one without, the game's stream
     template <class View>
     explicit Scope(Handle<View>) : mActive(false), mCreating(false), mSavedObject(false), mSavedKey(0), mSavedDraws(0), mSavedCreator(0), mSavedMade(0), mpMade(0)
     {

@@ -5,23 +5,6 @@
 #include "internal.hpp"
 #include "members.hpp"
 #include "dev/dev.hpp"
-#include "port/src/net_hooks.hpp"
-#include "port/src/rand/owner.hpp"
-#include "Source/Car.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/CollisionSoundQueue.hpp"
-#include "Source/Explosion.hpp"
-#include "Source/Object_3C.hpp"
-#include "Source/Object_3C_Pool.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/Object_8_Pool.hpp"
-#include "Source/ObjectPool.hpp"
-#include "Source/Ped.hpp"
-#include "Source/PedRefTable.hpp"
-#include "Source/enums.hpp"
-#include "Source/explosion_type.hpp"
-#include "Source/rng.hpp"
-#include "Source/sprite.hpp"
 #include <algorithm>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +12,10 @@
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
+#include "reg2client/hooks.hpp"
+#include "reg2client/rand/owner.hpp"
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -54,20 +41,20 @@ const uint32_t kMostCatchUp = 64; // ticks a made shot is brought on at most (a 
 const int kMostMade = 32; // shots made from one snapshot (a busy fight makes a few)
 
 // 0x28..0x2A: the key, 0x2B: the keyed objects it made (PortRand::gObjectMade); nothing of the game's reads them
-uint32_t KeyOf(const Object* o)
+uint32_t KeyOf(ObjectPtr o)
 {
     uint32_t k;
     memcpy(&k, &o->mUnused28, sizeof(k));
     return k & 0xFFFFFF;
 }
 
-void SetKey(Object* o, uint32_t k, uint8_t made = 0)
+void SetKey(ObjectPtr o, uint32_t k, uint8_t made = 0)
 {
     const uint32_t v = (k & 0xFFFFFF) | (uint32_t)made << 24;
     memcpy(&o->mUnused28, &v, sizeof(v));
 }
 
-unsigned char* MadeCount(const Object* o)
+unsigned char* MadeCount(ObjectPtr o)
 {
     return (unsigned char*)const_cast<char*>(&o->mUnused2B);
 }
@@ -92,17 +79,17 @@ bool SyncedBlast(int kind)
            kind == explosion_type::no_ring_32 || kind == explosion_type::small_33;
 }
 
-int BlastKind(const Object* o)
+int BlastKind(ObjectPtr o)
 {
     return o->mModel == objects::explosion_113 && o->mHasExplosion && o->mpAny.pExplosion ? o->mpAny.pExplosion->mType : -1;
 }
 
 // A debris' fire (Explosion::EmitFireTrail_5: out 20 ticks after it comes to rest), or NULL
-Explosion* DebrisFire(const Object* o)
+ExplosionPtr DebrisFire(ObjectPtr o)
 {
-    for (const AttachedSprite* a = o->mObj3c ? o->mObj3c->mAttachedSprites.mP18 : NULL; a; a = a->mpNext)
+    for (AttachedSpritePtr a = o->mObj3c ? o->mObj3c->mAttachedSprites.mP18 : NULL; a; a = a->mpNext)
     {
-        const Object* fire = a->mpSprite ? a->mpSprite->mObject2CPtr : NULL;
+        ObjectPtr fire = a->mpSprite ? a->mpSprite->mObject2CPtr : NULL;
         if (fire && BlastKind(fire) == explosion_type::molotov_fire_5)
         {
             return fire->mpAny.pExplosion;
@@ -111,39 +98,39 @@ Explosion* DebrisFire(const Object* o)
     return NULL;
 }
 
-bool Synced(const Object* o)
+bool Synced(ObjectPtr o)
 {
     return o->mSprite && o->mDefinition && !o->mRemovalState && KeyOf(o) &&
            (Projectile(o->mModel) || (o->mObj3c && SyncedBlast(BlastKind(o))));
 }
 
-void AddAttached(const SpriteList& list, std::unordered_set<const Sprite*>& out)
+void AddAttached(SpriteListView list, std::unordered_set<SpritePtr>& out)
 {
-    for (const AttachedSprite* a = list.mP18; a; a = a->mpNext)
+    for (AttachedSpritePtr a = list.mP18; a; a = a->mpNext)
     {
         out.insert(a->mpSprite);
     }
 }
 
 // What rides on a car or an object: its carrier's (a car's explosion, cars.cpp; a molotov's fire)
-std::unordered_set<const Sprite*> AttachedSprites()
+std::unordered_set<SpritePtr> AttachedSprites()
 {
-    std::unordered_set<const Sprite*> out;
-    std::vector<Car*> cars;
+    std::unordered_set<SpritePtr> out;
+    std::vector<CarPtr> cars;
     TrainCars(cars);
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
         cars.push_back(c);
-        if (Car* t = TowedTrailer(c))
+        if (CarPtr t = TowedTrailer(c))
         {
             cars.push_back(t);
         }
     }
-    for (const Car* c : cars)
+    for (CarPtr c : cars)
     {
         AddAttached(c->mAttachments, out);
     }
-    for (const Object& o : gObject_2C_Pool->mPool)
+    for (ObjectView o : gObject_2C_Pool->mPool)
     {
         if (o.mSprite && o.mObj3c && !o.mRemovalState)
         {
@@ -156,8 +143,8 @@ std::unordered_set<const Sprite*> AttachedSprites()
 // Every synced object on its own, on the pool's list or not
 template <typename F> void ForEachShot(F f)
 {
-    const std::unordered_set<const Sprite*> attached = AttachedSprites();
-    for (Object& o : gObject_2C_Pool->mPool)
+    const std::unordered_set<SpritePtr> attached = AttachedSprites();
+    for (ObjectView o : gObject_2C_Pool->mPool)
     {
         if (Synced(&o) && !attached.count(o.mSprite))
         {
@@ -171,20 +158,20 @@ uint32_t Cycle()
     return gpRng ? (uint32_t)gpRng->get_cur_rng() : 0;
 }
 
-uint32_t OwnerOf(const Object* o)
+uint32_t OwnerOf(ObjectPtr o)
 {
     s32 id = BlastKind(o) >= 0 ? o->mpAny.pExplosion->mOwnerPedId : 0;
     if (!id && o->mPedRefIdx && o->mPedRefIdx < 255)
     {
         id = gPedRefTable_7F8->GetPedId(o->mPedRefIdx);
     }
-    const Explosion* fire = !id && o->mModel == objects::explosion_fragments_127 ? DebrisFire(o) : NULL;
+    ExplosionPtr fire = !id && o->mModel == objects::explosion_fragments_127 ? DebrisFire(o) : NULL;
     id = fire ? fire->mOwnerPedId : id;
-    Ped* p = id && gPedManager ? gPedManager->PedById(id) : NULL;
+    PedPtr p = id && gPedManager ? gPedManager->PedById(id) : NULL;
     return p ? PedNetId(p) : 0;
 }
 
-EntityState StartOf(const Object* o, uint32_t key)
+EntityState StartOf(ObjectPtr o, uint32_t key)
 {
     EntityState e = Entity(kShotIdBase + key, kEntityShot);
     PutPosition(e, o->mSprite);
@@ -194,7 +181,7 @@ EntityState StartOf(const Object* o, uint32_t key)
     e.f[kShotTimer] = kind >= 0 ? o->mpAny.pExplosion->mTimer : o->mModel == objects::grenade_obj_183 && o->mpAny.o8 ? (uint16_t)o->mpAny.o8->mTimer : 0;
     if (o->mModel == objects::explosion_fragments_127)
     {
-        const Explosion* fire = DebrisFire(o);
+        ExplosionPtr fire = DebrisFire(o);
         e.f[kShotTimer] = fire ? fire->mTimer : 0; // 0: out, its light alone keeps it
     }
     e.f[kShotOwner] = (int32_t)OwnerOf(o);
@@ -207,14 +194,14 @@ EntityState StartOf(const Object* o, uint32_t key)
 }
 
 // A debris here as the server's is at this tick
-void SetDebris(Object* o, const EntityState& e)
+void SetDebris(ObjectPtr o, const EntityState& e)
 {
     o->RemoveFromCollisionBuckets();
     o->mSprite->set_xyz_lazy(Raw(e.f[kShotX]), Raw(e.f[kShotY]), Raw(e.f[kShotZ]));
     o->mSprite->set_ang_lazy(Angle(e.f[kShotRot]));
     o->AssignToBucket();
     ApplyMembers(o->mObj3c, kMotion, kMotionCount, e, kShotMotion);
-    if (Explosion* fire = DebrisFire(o))
+    if (ExplosionPtr fire = DebrisFire(o))
     {
         fire->mTimer = e.f[kShotTimer] ? (u16)e.f[kShotTimer] : 1; // 1: out at its next update
     }
@@ -224,9 +211,9 @@ std::unordered_map<uint32_t, EntityState> gStarts; // a live shot's key -> its s
 std::unordered_set<uint32_t> gMadeHere; // a client's blasts made from a snapshot: they hurt on the server
 uint32_t gKeySkew; // DebugShotSkew
 bool gClient;
-std::vector<std::pair<Object*, uint32_t>>* gCatchUpMade; // while a made shot is brought on: the keyed objects it makes
+std::vector<std::pair<ObjectPtr, uint32_t>>* gCatchUpMade; // while a made shot is brought on: the keyed objects it makes
 
-void ObjectMade(Object* o)
+void ObjectMade(ObjectPtr o)
 {
     SetKey(o, KeyedModel(o->mModel) ? PortRand::NextObjectKey() ^ gKeySkew : 0);
     if (gClient)
@@ -248,9 +235,9 @@ bool RoomForShot()
 
 // Brought on <ticks> ticks to the snapshot's, each numbered for the draws as the server ran it; what it hits makes no
 // blast, sound or rumble here (the server's blast comes with the next snapshot). False: gone on the way
-bool CatchUp(Object* o, uint32_t ticks, uint32_t cycle)
+bool CatchUp(ObjectPtr o, uint32_t ticks, uint32_t cycle)
 {
-    std::vector<std::pair<Object*, uint32_t>> made;
+    std::vector<std::pair<ObjectPtr, uint32_t>> made;
     gCatchUpMade = &made;
     const bool noRumble = gPortNoRumble;
     gPortNoRumble = true;
@@ -272,7 +259,7 @@ bool CatchUp(Object* o, uint32_t ticks, uint32_t cycle)
     gCatchUpMade = NULL;
     for (const auto& m : made)
     {
-        Object* x = m.first;
+        ObjectPtr x = m.first;
         if (x != o && x->mSprite && !x->mRemovalState && KeyOf(x) == m.second && SyncedBlast(BlastKind(x)))
         {
             x->Dealloc();
@@ -293,32 +280,32 @@ bool CatchUp(Object* o, uint32_t ticks, uint32_t cycle)
     return !gone;
 }
 
-unsigned int ObjectCreator(const Object* o)
+unsigned int ObjectCreator(ObjectPtr o)
 {
     return KeyOf(o);
 }
 
-bool BlastHurts(Explosion* x)
+bool BlastHurts(ExplosionPtr x)
 {
     return !x->mpObj2C || !gMadeHere.count(KeyOf(x->mpObj2C));
 }
 
-bool ServerBlastDebris(Explosion*)
+bool ServerBlastDebris(ExplosionPtr)
 {
     return true;
 }
 
 // A client's blast that it didn't predict (a car's the server blew up, or one made at a snapshot): its debris are the
 // server's, which come with the snapshots
-bool ClientBlastDebris(Explosion* x)
+bool ClientBlastDebris(ExplosionPtr x)
 {
     if (!x->mpObj2C || (x->mTimer != 59 && x->mTimer != 69 && x->mTimer != 79 && x->mTimer != 89))
     {
         return true; // no debris this tick (and Explosion::mpAttachedSprite outlives its car: the pool doesn't clear it)
     }
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
-        for (const AttachedSprite* a = c->mAttachments.mP18; a; a = a->mpNext)
+        for (AttachedSpritePtr a = c->mAttachments.mP18; a; a = a->mpNext)
         {
             if (a->mpSprite == x->mpObj2C->mSprite)
             {
@@ -336,16 +323,16 @@ bool ShotLogOn()
 }
 
 // The server's shot made here as its weapon or blast makes one, then brought on to the snapshot's tick
-Object* MakeShot(const EntityState& e, uint32_t key, uint32_t cycle)
+ObjectPtr MakeShot(const EntityState& e, uint32_t key, uint32_t cycle)
 {
     const int model = e.f[kShotModel];
-    Ped* owner = NetIdPed((uint32_t)e.f[kShotOwner]);
+    PedPtr owner = NetIdPed((uint32_t)e.f[kShotOwner]);
     if (owner && !owner->mPedRefIdx)
     {
         owner->mPedRefIdx = gPedRefTable_7F8->AllocForPed(owner->mId);
     }
     const Fix16 x = Raw(e.f[kShotX]), y = Raw(e.f[kShotY]), z = Raw(e.f[kShotZ]);
-    Object* o;
+    ObjectPtr o;
     if (model == objects::explosion_113)
     {
         o = gObject_5C->CreateExplosion(x, y, z, Angle(e.f[kShotRot]), e.f[kShotKind], owner ? owner->mId : 0);
@@ -372,13 +359,13 @@ Object* MakeShot(const EntityState& e, uint32_t key, uint32_t cycle)
         {
             // Its light and its fire, in the order Weapon::throwable (a molotov) and a blast's debris attach them
             const Ang16 zero((s16)0, (u8)0);
-            Object* pLight = model == objects::moving_molotov_138 ? gObject_5C->NewLight(94, 138, 2, 0xFF8000, 3, 255) : NULL;
+            ObjectPtr pLight = model == objects::moving_molotov_138 ? gObject_5C->NewLight(94, 138, 2, 0xFF8000, 3, 255) : NULL;
             if (pLight)
             {
                 o->mSprite->AttachSprite(pLight->mSprite, 0, 0, zero);
             }
             const bool debris = model == objects::explosion_fragments_127;
-            Object* pFire = !debris || e.f[kShotTimer] ? gObject_5C->CreateExplosion(Fix16(113), Fix16(145), 2, zero, explosion_type::molotov_fire_5,
+            ObjectPtr pFire = !debris || e.f[kShotTimer] ? gObject_5C->CreateExplosion(Fix16(113), Fix16(145), 2, zero, explosion_type::molotov_fire_5,
                                                                                         owner ? owner->mId : 0)
                                                        : NULL;
             if (pFire)
@@ -424,7 +411,7 @@ void net::engine::InstallShots(bool on, bool client)
     gClient = on && client;
 }
 
-uint32_t net::engine::ShotKey(const Object* o)
+uint32_t net::engine::ShotKey(ObjectPtr o)
 {
     return KeyOf(o);
 }
@@ -444,7 +431,7 @@ void net::engine::ClearShots()
 void net::engine::CaptureShots(Snapshot& out)
 {
     std::unordered_map<uint32_t, EntityState> now;
-    ForEachShot([&](Object* o) {
+    ForEachShot([&](ObjectPtr o) {
         uint32_t key = KeyOf(o);
         if (now.count(key) && gClient)
         {
@@ -477,10 +464,10 @@ void net::engine::ApplyShots(const Snapshot& snap)
         return;
     }
     const uint32_t cycle = (uint32_t)w->f[kWorldCycle];
-    std::unordered_map<uint32_t, Object*> live;
-    std::vector<Object*> twice;
-    ForEachShot([&](Object* o) {
-        Object*& at = live[KeyOf(o)];
+    std::unordered_map<uint32_t, ObjectPtr> live;
+    std::vector<ObjectPtr> twice;
+    ForEachShot([&](ObjectPtr o) {
+        ObjectPtr& at = live[KeyOf(o)];
         if (at)
         {
             twice.push_back(o); // a second with one key: the server's other one has another (CaptureShots)
@@ -490,7 +477,7 @@ void net::engine::ApplyShots(const Snapshot& snap)
             at = o;
         }
     });
-    for (Object* o : twice)
+    for (ObjectPtr o : twice)
     {
         o->Dealloc();
         gShotsRemoved++;
@@ -511,7 +498,7 @@ void net::engine::ApplyShots(const Snapshot& snap)
         auto kept = live.find(key);
         if (kept != live.end())
         {
-            Object* o = kept->second;
+            ObjectPtr o = kept->second;
             if (o->mModel == model && (model != objects::explosion_113 || BlastKind(o) == e.f[kShotKind]))
             {
                 if (model == objects::explosion_fragments_127)
@@ -543,7 +530,7 @@ void net::engine::ApplyShots(const Snapshot& snap)
             }
             continue;
         }
-        Object* o = MakeShot(e, key, cycle);
+        ObjectPtr o = MakeShot(e, key, cycle);
         made++;
         gShotsMade += o != NULL;
         if (ShotLogOn())
@@ -581,7 +568,7 @@ void net::engine::ShotLog(bool server)
         return;
     }
     sLast = tick;
-    ForEachShot([&](Object* o) {
+    ForEachShot([&](ObjectPtr o) {
         printf("net: SHOT %s tick %u: %06x model %d kind %d timer %d owner %u at (%.2f, %.2f, %.2f)\n", server ? "server" : "client", tick, KeyOf(o),
                (int)o->mModel, BlastKind(o), BlastKind(o) >= 0 ? (int)o->mpAny.pExplosion->mTimer : -1, OwnerOf(o), o->mSprite->mXy.x.ToFloat(),
                o->mSprite->mXy.y.ToFloat(), o->mSprite->mZpos.ToFloat());

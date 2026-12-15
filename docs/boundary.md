@@ -18,7 +18,7 @@ gets back the hooks its own code consults. reG2 and gta2-re-android both fill th
 
 | Part | What it is |
 |---|---|
-| Handles | `PedRef`, `CarRef`, `CharRef`, `PlayerRef`, `ObjectRef`, `SpriteRef`, … : the host's objects, typed, nullable, compared and hashed by identity. The library never dereferences one. |
+| Handles | `PedPtr`, `CarPtr`, `CharPtr`, `PlayerPtr`, `ObjectPtr`, `SpritePtr`, … : the host's objects, typed, nullable, compared and hashed by identity. The library never dereferences one. |
 | Views | `ref->mField` and `ref->Method(…)` work as in reG2: a handle's `->` gives a view whose fields are references into the host's object, bound by its layout, and whose methods call the host's operations. |
 | Layouts | Per class, the host's offset of every member the engine reads, by reG2's member name. |
 | Operations | Per class, the game functions the engine calls, by reG2's name: function pointers taking handles and the library's value types. |
@@ -32,7 +32,7 @@ reG2 commit regenerates it, and reG2's own adapter (`adapters/reg2`) is generate
 
 ## Rules
 
-- Engine changes are mechanical only: `Ped*` becomes `PedRef`, includes become `reg2client/game.hpp`, and the few
+- Engine changes are mechanical only: `Ped*` becomes `PedPtr`, includes become `reg2client/game.hpp`, and the few
   places that need the host's memory itself (the rollback set, pools) ask the host. Names stay reG2's.
 - The library is built with `-fno-strict-aliasing`: views read the host's memory through the library's value types,
   which the host asserts are layout-identical to its own.

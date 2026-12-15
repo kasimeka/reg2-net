@@ -4,10 +4,9 @@
 // game's own collision tests: left/right for x, top/bottom for y).
 #include "internal.hpp"
 #include <stdio.h>
-#include "Source/block_face.hpp"
-#include "Source/gtx_0x106C.hpp"
-#include "Source/map_0x370.hpp"
 #include <string.h>
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {

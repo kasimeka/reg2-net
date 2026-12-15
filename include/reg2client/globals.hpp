@@ -6,14 +6,14 @@
 namespace reg2client
 {
 // A global pointer to a host object (reG2's `PedPool* gPedPool`): `gPedPool->…`, `if (gGame_0x40)`
-template <class Ref, void* GlobalTable::* Address>
+template <class Ptr, void* GlobalTable::* Address>
 struct GlobalPtr
 {
-    Ref Get() const
+    Ptr Get() const
     {
-        return Ref(*static_cast<void**>(TheGame().globals.*Address));
+        return Ptr(*static_cast<void**>(TheGame().globals.*Address));
     }
-    operator Ref() const
+    operator Ptr() const
     {
         return Get();
     }
@@ -27,17 +27,21 @@ struct GlobalPtr
     }
 };
 
-// A global host object (reG2's `TagGame gTagGame`): `gTagGame->…`
-template <class Ref, void* GlobalTable::* Address>
+// A global host object (reG2's `TagGame gTagGame`): `gTagGame->…`, and its view where reG2 takes a reference to it
+template <class Ptr, void* GlobalTable::* Address>
 struct GlobalObject
 {
-    Ref Get() const
+    Ptr Get() const
     {
-        return Ref(TheGame().globals.*Address);
+        return Ptr(TheGame().globals.*Address);
     }
-    operator Ref() const
+    operator Ptr() const
     {
         return Get();
+    }
+    operator decltype(*Ptr())() const
+    {
+        return *Get();
     }
     auto operator->() const
     {
@@ -61,6 +65,12 @@ struct GlobalValue
     {
         Get() = v;
         return *this;
+    }
+    // reG2's cast of a pointer global ((unsigned char*)gLightGrid): what it points to
+    template <class U>
+    explicit operator U*() const
+    {
+        return (U*)Get();
     }
 };
 } // namespace reg2client

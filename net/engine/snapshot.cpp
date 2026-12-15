@@ -5,46 +5,33 @@
 #include "internal.hpp"
 #include "dev/dev.hpp"
 #include <algorithm>
-#include "port/src/rand/owner.hpp"
-#include "port/src/menu.hpp"
-#include "port/src/interpolation.hpp"
-#include "port/src/net_hooks.hpp"
-#include "port/src/pause_menu.hpp"
-#include "port/src/rand/state.hpp"
-#include "Source/Car.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Game.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/SpriteGrid.hpp"
-#include "Source/TrafficLights.hpp"
-#include "Source/char.hpp"
-#include "Source/network_data.hpp"
-#include "Source/rng.hpp"
-#include "Source/sprite.hpp"
-#include "Source/GameSession.hpp"
-#include "Source/map_0x370.hpp"
 #include <ctype.h>
 #include <math.h>
 #include <string.h>
 #include <unordered_map>
+#include "reg2client/rand/owner.hpp"
+#include "reg2client/host.hpp"
+#include "reg2client/hooks.hpp"
+#include "reg2client/rand/state.hpp"
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 
 // --- Shared helpers ---
 
-Player* net::engine::GetPlayer(int slot)
+PlayerPtr net::engine::GetPlayer(int slot)
 {
-    Game* g = gGame_0x40;
+    GamePtr g = gGame_0x40;
     return g && slot >= 0 && slot < (int)g->mNumPlayers ? g->mPlayers[slot] : NULL;
 }
 
-Ped* net::engine::InGamePed(int slot)
+PedPtr net::engine::InGamePed(int slot)
 {
-    Player* p = GetPlayer(slot);
+    PlayerPtr p = GetPlayer(slot);
     return p && p->mInUse ? p->mPlayerPed : NULL;
 }
 
-int32_t net::engine::CarRef(const Car* car)
+int32_t net::engine::CarRef(CarPtr car)
 {
     return car ? car->mCarId + 1 : 0;
 }
@@ -54,17 +41,17 @@ uint32_t net::engine::CarRefNetId(int32_t ref)
     return ref ? kCarIdBase + (uint32_t)(ref - 1) : 0;
 }
 
-Car* net::engine::RefCar(int32_t ref)
+CarPtr net::engine::RefCar(int32_t ref)
 {
     return ref ? ReplicaCar(CarRefNetId(ref)) : NULL;
 }
 
-Sprite* net::engine::CharSprite(const Ped* ped)
+SpritePtr net::engine::CharSprite(PedPtr ped)
 {
     return ped->mGameObject ? ped->mGameObject->mSpritePtr : NULL;
 }
 
-Sprite* net::engine::PedSprite(Ped* ped)
+SpritePtr net::engine::PedSprite(PedPtr ped)
 {
     return ped->mCar ? ped->mCar->mCarSprite : CharSprite(ped);
 }
@@ -83,7 +70,7 @@ static_assert(net::engine::kPlayerX == 0 && net::engine::kCarX == 0 && net::engi
                   net::engine::kTrainRot == 3,
               "every entity with a place has x, y, z, rot first");
 
-void net::engine::PutPosition(EntityState& e, const Sprite* s)
+void net::engine::PutPosition(EntityState& e, SpritePtr s)
 {
     e.f[0] = s->mXy.x.mValue;
     e.f[1] = s->mXy.y.mValue;
@@ -91,7 +78,7 @@ void net::engine::PutPosition(EntityState& e, const Sprite* s)
     e.f[3] = s->mRotation.rValue;
 }
 
-bool net::engine::Near(const Sprite* s, int32_t x, int32_t y, int32_t radius)
+bool net::engine::Near(SpritePtr s, int32_t x, int32_t y, int32_t radius)
 {
     const int32_t dx = s->mXy.x.mValue - x, dy = s->mXy.y.mValue - y;
     return dx < radius && dx > -radius && dy < radius && dy > -radius;
@@ -101,7 +88,7 @@ net::engine::ReachArea::ReachArea(const Snapshot& snap, float margin) : mFoci(Pl
 {
 }
 
-float net::engine::ReachArea::DistanceTo(const Sprite* s) const
+float net::engine::ReachArea::DistanceTo(SpritePtr s) const
 {
     return DistanceTo(s->mXy.x.ToFloat(), s->mXy.y.ToFloat());
 }
@@ -117,17 +104,17 @@ float net::engine::ReachArea::DistanceTo(float x, float y) const
     return d;
 }
 
-bool net::engine::ReachArea::Inside(const Sprite* s) const
+bool net::engine::ReachArea::Inside(SpritePtr s) const
 {
     return mFoci.count && DistanceTo(s) < mReach;
 }
 
-bool net::engine::ReachArea::Beyond(const Sprite* s) const
+bool net::engine::ReachArea::Beyond(SpritePtr s) const
 {
     return s && mFoci.count && DistanceTo(s) > mReach;
 }
 
-bool net::engine::IsSpareDriver(const Ped* ped)
+bool net::engine::IsSpareDriver(PedPtr ped)
 {
     return ped && gCarManager_6C && ped == gCarManager_6C->GetSpareDriver();
 }
@@ -156,9 +143,9 @@ bool net::engine::InsideBlock(int32_t x, int32_t y, int32_t z)
     return block && GET_BLOCK_TYPE(block->mSlopeType) != AIR && GET_SLOPE_BITS(block->mSlopeType) == 0;
 }
 
-void net::engine::MovePed(Ped* ped, const Fix16& x, const Fix16& y, const Fix16& z, const Ang16& rot)
+void net::engine::MovePed(PedPtr ped, const Fix16& x, const Fix16& y, const Fix16& z, const Ang16& rot)
 {
-    Sprite* s = CharSprite(ped);
+    SpritePtr s = CharSprite(ped);
     if (!s || AtCarDoor(ped) || !OnMap(x, y, kPedIdBase + ped->mId))
     {
         return; // getting in or out at the door, the game keeps its char's place in the collision grid itself: re-added, a link
@@ -221,7 +208,7 @@ struct Typed
 Typed gTyped[MAX_PLAYERS];
 const uint32_t kKeyDown = 0x200000; // a key event's press, its DirectInput code in bits 12-20 (Source/input_bits.hpp)
 
-u16 ChatChar(Player* pPlayer, s32 dik)
+u16 ChatChar(PlayerPtr pPlayer, s32 dik)
 {
     const int i = pPlayer ? pPlayer->mPlayerIdx : -1;
     return i >= 0 && i < MAX_PLAYERS && gTyped[i].dik == dik ? gTyped[i].typed : 0;
@@ -344,11 +331,11 @@ void net::engine::SeedRandom(uint32_t seed)
 
 // --- Snapshots ---
 
-void net::engine::CapturePed(Ped* p, Car* driving, Car* riding, Snapshot& out)
+void net::engine::CapturePed(PedPtr p, CarPtr driving, CarPtr riding, Snapshot& out)
 {
     // On foot, driving or riding (a driver or passenger is where its car is); players are their own entities
-    Car* in = driving ? driving : riding;
-    Sprite* s = in ? in->mCarSprite : !p->mCar ? CharSprite(p) : NULL;
+    CarPtr in = driving ? driving : riding;
+    SpritePtr s = in ? in->mCarSprite : !p->mCar ? CharSprite(p) : NULL;
     if (!s || p->mPedType == ped_type::player_2 || !(in || p->IsActive()) || IsSpareDriver(p)) // (drivers aren't "active")
     {
         return;
@@ -372,13 +359,13 @@ void net::engine::Capture(Snapshot& out)
     }
     // Drivers by their cars: a traffic car knows its driver (Car::mDriver), but the driver's own mCar
     // needn't point back (measured: 1 of 12 did)
-    std::unordered_map<const Ped*, Car*> driving, riding;
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    std::unordered_map<PedPtr, CarPtr> driving, riding;
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
         if (c->mCarSprite)
         {
             CaptureCar(c, out);
-            if (Car* trailer = TowedTrailer(c)) // off the pool's list while towed (Car::AttachTrailer)
+            if (CarPtr trailer = TowedTrailer(c)) // off the pool's list while towed (Car::AttachTrailer)
             {
                 CaptureCar(trailer, out);
             }
@@ -387,9 +374,9 @@ void net::engine::Capture(Snapshot& out)
                 driving[c->mDriver] = c;
             }
             // Its passengers: those sitting in it (one getting in or out is on foot, its char at the door)
-            for (PedListNode* n = c->mPassengersList.mpFirstPed; n; n = n->mpNext)
+            for (PedListNodePtr n = c->mPassengersList.mpFirstPed; n; n = n->mpNext)
             {
-                Ped* q = n->mCharPed;
+                PedPtr q = n->mCharPed;
                 if (q && q != c->mDriver && IsPassengerOf(q, c))
                 {
                     riding[q] = c;
@@ -397,7 +384,7 @@ void net::engine::Capture(Snapshot& out)
             }
         }
     }
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         auto d = driving.find(p);
         auto r = riding.find(p);
@@ -446,8 +433,8 @@ void net::engine::Poses(std::vector<Pose>& out)
     out.clear();
     for (int i = 0; i < PlayerCount(); i++)
     {
-        Ped* ped = InGamePed(i);
-        Sprite* s = ped && !ped->mCar ? CharSprite(ped) : NULL;
+        PedPtr ped = InGamePed(i);
+        SpritePtr s = ped && !ped->mCar ? CharSprite(ped) : NULL;
         if (s)
         {
             out.push_back(Pose{(uint32_t)(1 + i), s->mXy.x.mValue, s->mXy.y.mValue, s->mZpos.mValue, s->mRotation.rValue});
@@ -471,7 +458,7 @@ namespace
 // The dead as shown before a reconcile: every corpse's sprite, and each player's place and whether it was wasted
 struct ShownDead
 {
-    Sprite* mpSprite;
+    SpritePtr mpSprite;
     s16 mId;
     int32_t mX, mY;
 };
@@ -482,7 +469,7 @@ bool gShownAlive[MAX_PLAYERS];
 const double kGlideTicks = 10;
 const int32_t kGlideFar = 2 << 14;
 
-void GlideFromShown(Sprite* s, int32_t x, int32_t y)
+void GlideFromShown(SpritePtr s, int32_t x, int32_t y)
 {
     const int32_t dx = x - s->mXy.x.mValue, dy = y - s->mXy.y.mValue;
     if ((dx || dy) && abs(dx) <= kGlideFar && abs(dy) <= kGlideFar)
@@ -495,17 +482,17 @@ void GlideFromShown(Sprite* s, int32_t x, int32_t y)
 void net::engine::NoteShownDead()
 {
     gShownDead.clear();
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
-        if (Sprite* s = p->isDead() ? CharSprite(p) : NULL)
+        if (SpritePtr s = p->isDead() ? CharSprite(p) : NULL)
         {
             gShownDead.push_back(ShownDead{s, s->mInstanceId, s->mXy.x.mValue, s->mXy.y.mValue});
         }
     }
     for (int i = 0; i < PlayerCount() && i < MAX_PLAYERS; i++)
     {
-        Player* p = GetPlayer(i);
-        Sprite* s = p && p->mInUse && p->mPlayerPed && !p->mWastedOrBusted ? CharSprite(p->mPlayerPed) : NULL;
+        PlayerPtr p = GetPlayer(i);
+        SpritePtr s = p && p->mInUse && p->mPlayerPed && !p->mWastedOrBusted ? CharSprite(p->mPlayerPed) : NULL;
         gShownAlive[i] = s != NULL;
         gShownPlayer[i][0] = s ? s->mXy.x.mValue : 0;
         gShownPlayer[i][1] = s ? s->mXy.y.mValue : 0;
@@ -524,8 +511,8 @@ void net::engine::GlideDead()
     // A player wasted by the reconcile: its corpse from where the player was shown
     for (int i = 0; i < PlayerCount() && i < MAX_PLAYERS; i++)
     {
-        Player* p = GetPlayer(i);
-        Sprite* s = p && gShownAlive[i] && p->mWastedOrBusted && p->mAuxPed ? CharSprite(p->mAuxPed) : NULL;
+        PlayerPtr p = GetPlayer(i);
+        SpritePtr s = p && gShownAlive[i] && p->mWastedOrBusted && p->mAuxPed ? CharSprite(p->mAuxPed) : NULL;
         if (s)
         {
             GlideFromShown(s, gShownPlayer[i][0], gShownPlayer[i][1]);
@@ -536,22 +523,22 @@ void net::engine::GlideDead()
 
 namespace
 {
-Sprite* OffsetSprite(uint32_t id)
+SpritePtr OffsetSprite(uint32_t id)
 {
     using namespace net::engine;
     if (IsCarId(id))
     {
-        Car* car = ReplicaCar(id);
+        CarPtr car = ReplicaCar(id);
         return car ? car->mCarSprite : NULL;
     }
-    Ped* ped = IsPlayerId(id) ? InGamePed((int)id - 1) : id >= kPedIdBase ? ReplicaPed(id) : NULL;
+    PedPtr ped = IsPlayerId(id) ? InGamePed((int)id - 1) : id >= kPedIdBase ? ReplicaPed(id) : NULL;
     return ped && !ped->mCar ? CharSprite(ped) : NULL;
 }
 } // namespace
 
 bool net::engine::SetDrawnOffset(uint32_t id, int32_t dx, int32_t dy, int32_t drot, float ease)
 {
-    Sprite* s = OffsetSprite(id);
+    SpritePtr s = OffsetSprite(id);
     if (s)
     {
         PortInterp::SetOffset(s, dx / 16384.0f, dy / 16384.0f, drot, ease);
@@ -563,7 +550,7 @@ bool net::engine::DrawnOffset(uint32_t id, int32_t* dx, int32_t* dy, int32_t* dr
 {
     f32 fx = 0, fy = 0;
     s32 rot = 0;
-    const Sprite* s = OffsetSprite(id);
+    SpritePtr s = OffsetSprite(id);
     const bool on = s && PortInterp::OffsetOf(s, &fx, &fy, &rot);
     *dx = (int32_t)(fx * 16384.0f);
     *dy = (int32_t)(fy * 16384.0f);
@@ -578,11 +565,11 @@ void net::engine::SetPose(const Pose& pose)
         SetReplicaPose(pose);
         return;
     }
-    Ped* ped = InGamePed((int)pose.id - 1);
+    PedPtr ped = InGamePed((int)pose.id - 1);
     if (ped && !ped->mCar && !AtCarDoor(ped) && PhaseOf(ped) != kPhaseDoor && !ped->isDead())
     {
         // Thrown, its char follows the throw's object: the object goes the same way
-        if (const Sprite* s = CharSprite(ped))
+        if (SpritePtr s = CharSprite(ped))
         {
             MoveThrow(ped, pose.x - s->mXy.x.mValue, pose.y - s->mXy.y.mValue);
         }

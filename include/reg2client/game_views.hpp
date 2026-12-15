@@ -26,7 +26,12 @@ struct ArrowTraceView
     {
         return Layouts().ArrowTrace.size;
     }
-    PlayerRef& mPlayer = Field<PlayerRef>(self, Layouts().ArrowTrace.mPlayer);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    ArrowTracePtr operator&() const
+    {
+        return ArrowTracePtr(self);
+    }
+    PlayerPtr& mPlayer = Field<PlayerPtr>(self, Layouts().ArrowTrace.mPlayer);
     int32_t& mTargetType = Field<int32_t>(self, Layouts().ArrowTrace.mTargetType);
 };
 
@@ -45,8 +50,13 @@ struct AttachedSpriteView
     {
         return Layouts().AttachedSprite.size;
     }
-    SpriteRef& mpSprite = Field<SpriteRef>(self, Layouts().AttachedSprite.mpSprite);
-    AttachedSpriteRef& mpNext = Field<AttachedSpriteRef>(self, Layouts().AttachedSprite.mpNext);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    AttachedSpritePtr operator&() const
+    {
+        return AttachedSpritePtr(self);
+    }
+    SpritePtr& mpSprite = Field<SpritePtr>(self, Layouts().AttachedSprite.mpSprite);
+    AttachedSpritePtr& mpNext = Field<AttachedSpritePtr>(self, Layouts().AttachedSprite.mpNext);
     Fix16& mOffsetX = Field<Fix16>(self, Layouts().AttachedSprite.mOffsetX);
     Fix16& mOffsetY = Field<Fix16>(self, Layouts().AttachedSprite.mOffsetY);
     Ang16& mOffsetRot = Field<Ang16>(self, Layouts().AttachedSprite.mOffsetRot);
@@ -67,6 +77,11 @@ struct AudioEntityView
     {
         return Layouts().AudioEntity.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    AudioEntityPtr operator&() const
+    {
+        return AudioEntityPtr(self);
+    }
     bool& mbUsed = Field<bool>(self, Layouts().AudioEntity.mbUsed);
     SoundObject*& mpObj = Field<SoundObject*>(self, Layouts().AudioEntity.mpObj);
 };
@@ -86,9 +101,14 @@ struct CameraView
     {
         return Layouts().Camera.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CameraPtr operator&() const
+    {
+        return CameraPtr(self);
+    }
     WorldRect& mPaddedViewBounds = Field<WorldRect>(self, Layouts().Camera.mPaddedViewBounds);
-    PedRef& mTargetPed = Field<PedRef>(self, Layouts().Camera.mTargetPed);
-    CarRef& mTargetCar = Field<CarRef>(self, Layouts().Camera.mTargetCar);
+    PedPtr& mTargetPed = Field<PedPtr>(self, Layouts().Camera.mTargetPed);
+    CarPtr& mTargetCar = Field<CarPtr>(self, Layouts().Camera.mTargetCar);
     Fix16_Point& mScreenScale = Field<Fix16_Point>(self, Layouts().Camera.mScreenScale);
     int32_t& mScreenPxWidth = Field<int32_t>(self, Layouts().Camera.mScreenPxWidth);
     int32_t& mScreenPxHeight = Field<int32_t>(self, Layouts().Camera.mScreenPxHeight);
@@ -98,37 +118,37 @@ struct CameraView
     CameraPos& mPrevPos = Field<CameraPos>(self, Layouts().Camera.mPrevPos);
     CameraPos& mCurPos = Field<CameraPos>(self, Layouts().Camera.mCurPos);
     Fix16& mUiScale = Field<Fix16>(self, Layouts().Camera.mUiScale);
-    PedRef GetFollowedPed() const
+    PedPtr GetFollowedPed() const
     {
-        return Ops().Camera.GetFollowedPed(CameraRef(self));
+        return Ops().Camera.GetFollowedPed(CameraPtr(self));
     }
     void UpdateBoundaries() const
     {
-        Ops().Camera.UpdateBoundaries(CameraRef(self));
+        Ops().Camera.UpdateBoundaries(CameraPtr(self));
     }
     void ResetCameraSmoothing() const
     {
-        Ops().Camera.ResetCameraSmoothing(CameraRef(self));
+        Ops().Camera.ResetCameraSmoothing(CameraPtr(self));
     }
     void SetScreenSize(uint32_t width, uint32_t height) const
     {
-        Ops().Camera.SetScreenSize(CameraRef(self), width, height);
+        Ops().Camera.SetScreenSize(CameraPtr(self), width, height);
     }
-    void UpdateFollowPedCamera(PedRef pPed) const
+    void UpdateFollowPedCamera(PedPtr pPed) const
     {
-        Ops().Camera.UpdateFollowPedCamera(CameraRef(self), pPed);
+        Ops().Camera.UpdateFollowPedCamera(CameraPtr(self), pPed);
     }
     void ProjectWorldToScreen_4B90E0(Fix16 x, Fix16 y, Fix16 z, Fix16* pOutX, Fix16* pOutY) const
     {
-        Ops().Camera.ProjectWorldToScreen_4B90E0(CameraRef(self), x, y, z, pOutX, pOutY);
+        Ops().Camera.ProjectWorldToScreen_4B90E0(CameraPtr(self), x, y, z, pOutX, pOutY);
     }
     void SetSmoothFollow() const
     {
-        Ops().Camera.SetSmoothFollow(CameraRef(self));
+        Ops().Camera.SetSmoothFollow(CameraPtr(self));
     }
     void CommitPendingTarget() const
     {
-        Ops().Camera.CommitPendingTarget(CameraRef(self));
+        Ops().Camera.CommitPendingTarget(CameraPtr(self));
     }
 };
 
@@ -147,22 +167,27 @@ struct SpriteListView
     {
         return Layouts().SpriteList.size;
     }
-    AttachedSpriteRef& mP18 = Field<AttachedSpriteRef>(self, Layouts().SpriteList.mP18);
-    AttachedSpriteRef GetSpriteForModel(int32_t obj_type) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    SpriteListPtr operator&() const
     {
-        return Ops().SpriteList.GetSpriteForModel(SpriteListRef(self), obj_type);
+        return SpriteListPtr(self);
+    }
+    AttachedSpritePtr& mP18 = Field<AttachedSpritePtr>(self, Layouts().SpriteList.mP18);
+    AttachedSpritePtr GetSpriteForModel(int32_t obj_type) const
+    {
+        return Ops().SpriteList.GetSpriteForModel(SpriteListPtr(self), obj_type);
     }
     void DestroyAllAttached() const
     {
-        Ops().SpriteList.DestroyAllAttached(SpriteListRef(self));
+        Ops().SpriteList.DestroyAllAttached(SpriteListPtr(self));
     }
     void DestroyAllSprites() const
     {
-        Ops().SpriteList.DestroyAllSprites(SpriteListRef(self));
+        Ops().SpriteList.DestroyAllSprites(SpriteListPtr(self));
     }
     void ExpireAttachedFlames() const
     {
-        Ops().SpriteList.ExpireAttachedFlames(SpriteListRef(self));
+        Ops().SpriteList.ExpireAttachedFlames(SpriteListPtr(self));
     }
 };
 
@@ -181,10 +206,15 @@ struct Ped_ListView
     {
         return Layouts().Ped_List.size;
     }
-    PedListNodeRef& mpFirstPed = Field<PedListNodeRef>(self, Layouts().Ped_List.mpFirstPed);
-    void RemovePed_471240(PedRef pPed) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Ped_ListPtr operator&() const
     {
-        Ops().Ped_List.RemovePed_471240(Ped_ListRef(self), pPed);
+        return Ped_ListPtr(self);
+    }
+    PedListNodePtr& mpFirstPed = Field<PedListNodePtr>(self, Layouts().Ped_List.mpFirstPed);
+    void RemovePed_471240(PedPtr pPed) const
+    {
+        Ops().Ped_List.RemovePed_471240(Ped_ListPtr(self), pPed);
     }
 };
 
@@ -203,16 +233,21 @@ struct CarView
     {
         return Layouts().Car.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CarPtr operator&() const
+    {
+        return CarPtr(self);
+    }
     SpriteListView mAttachments{At(self, Layouts().Car.mAttachments)};
     Ped_ListView mPassengersList{At(self, Layouts().Car.mPassengersList)};
     DamageAreaFlags& mDamagedAreas = Field<DamageAreaFlags>(self, Layouts().Car.mDamagedAreas);
-    CarRef& mpNext = Field<CarRef>(self, Layouts().Car.mpNext);
-    SpriteRef& mCarSprite = Field<SpriteRef>(self, Layouts().Car.mCarSprite);
-    PedRef& mDriver = Field<PedRef>(self, Layouts().Car.mDriver);
-    CarPhysicsRef& mPhysics = Field<CarPhysicsRef>(self, Layouts().Car.mPhysics);
-    CarAIRef& mAI = Field<CarAIRef>(self, Layouts().Car.mAI);
-    CarChaseTaskRef& mpChaseTask = Field<CarChaseTaskRef>(self, Layouts().Car.mpChaseTask);
-    TrailerRef& mpTrailer = Field<TrailerRef>(self, Layouts().Car.mpTrailer);
+    CarPtr& mpNext = Field<CarPtr>(self, Layouts().Car.mpNext);
+    SpritePtr& mCarSprite = Field<SpritePtr>(self, Layouts().Car.mCarSprite);
+    PedPtr& mDriver = Field<PedPtr>(self, Layouts().Car.mDriver);
+    CarPhysicsPtr& mPhysics = Field<CarPhysicsPtr>(self, Layouts().Car.mPhysics);
+    CarAIPtr& mAI = Field<CarAIPtr>(self, Layouts().Car.mAI);
+    CarChaseTaskPtr& mpChaseTask = Field<CarChaseTaskPtr>(self, Layouts().Car.mpChaseTask);
+    TrailerPtr& mpTrailer = Field<TrailerPtr>(self, Layouts().Car.mpTrailer);
     int32_t& mCarId = Field<int32_t>(self, Layouts().Car.mCarId);
     int32_t& mExploderPedId = Field<int32_t>(self, Layouts().Car.mExploderPedId);
     int16_t& mDamage = Field<int16_t>(self, Layouts().Car.mDamage);
@@ -226,125 +261,126 @@ struct CarView
     uint8_t& mHorn = Field<uint8_t>(self, Layouts().Car.mHorn);
     uint8_t& mHornCooldown = Field<uint8_t>(self, Layouts().Car.mHornCooldown);
     char& mWreckCountdown = Field<char>(self, Layouts().Car.mWreckCountdown);
-    void SetDriver(PedRef pNewDriver) const
+    char& mLightFlags = Field<char>(self, Layouts().Car.mLightFlags);
+    void SetDriver(PedPtr pNewDriver) const
     {
-        Ops().Car.SetDriver(CarRef(self), pNewDriver);
+        Ops().Car.SetDriver(CarPtr(self), pNewDriver);
     }
     bool CanExitCar() const
     {
-        return Ops().Car.CanExitCar(CarRef(self));
+        return Ops().Car.CanExitCar(CarPtr(self));
     }
     void GetDoorWorldPosition(uint8_t targetDoor, Fix16* pOutX, Fix16* pOutY) const
     {
-        Ops().Car.GetDoorWorldPosition(CarRef(self), targetDoor, pOutX, pOutY);
+        Ops().Car.GetDoorWorldPosition(CarPtr(self), targetDoor, pOutX, pOutY);
     }
     void SpawnDamageFireEffect(int32_t fire_size, const Fix16_Point* pPos) const
     {
-        Ops().Car.SpawnDamageFireEffect(CarRef(self), fire_size, pPos);
+        Ops().Car.SpawnDamageFireEffect(CarPtr(self), fire_size, pPos);
     }
     void SetupCarPhysicsAndSpriteBindingWithTrailer() const
     {
-        Ops().Car.SetupCarPhysicsAndSpriteBindingWithTrailer(CarRef(self));
+        Ops().Car.SetupCarPhysicsAndSpriteBindingWithTrailer(CarPtr(self));
     }
     void HandleCarExplosion(int32_t type) const
     {
-        Ops().Car.HandleCarExplosion(CarRef(self), type);
+        Ops().Car.HandleCarExplosion(CarPtr(self), type);
     }
     int16_t AccumulateDamage(int16_t damage, const Fix16_Point* pVec) const
     {
-        return Ops().Car.AccumulateDamage(CarRef(self), damage, pVec);
+        return Ops().Car.AccumulateDamage(CarPtr(self), damage, pVec);
     }
     int16_t AccumulateDamage(int16_t damage, const Fix16_Point& vec) const
     {
-        return Ops().Car.AccumulateDamage_2(CarRef(self), damage, vec);
+        return Ops().Car.AccumulateDamage_2(CarPtr(self), damage, vec);
     }
     void SpawnDriverPed() const
     {
-        Ops().Car.SpawnDriverPed(CarRef(self));
+        Ops().Car.SpawnDriverPed(CarPtr(self));
     }
-    void AssignDriver(PedRef pPed) const
+    void AssignDriver(PedPtr pPed) const
     {
-        Ops().Car.AssignDriver(CarRef(self), pPed);
+        Ops().Car.AssignDriver(CarPtr(self), pPed);
     }
     void ClearDriver() const
     {
-        Ops().Car.ClearDriver(CarRef(self));
+        Ops().Car.ClearDriver(CarPtr(self));
     }
     void TurnToWreck() const
     {
-        Ops().Car.TurnToWreck(CarRef(self));
+        Ops().Car.TurnToWreck(CarPtr(self));
     }
     void DetachTrailer() const
     {
-        Ops().Car.DetachTrailer(CarRef(self));
+        Ops().Car.DetachTrailer(CarPtr(self));
     }
-    void AttachTrailer(CarRef pTrailerCar) const
+    void AttachTrailer(CarPtr pTrailerCar) const
     {
-        Ops().Car.AttachTrailer(CarRef(self), pTrailerCar);
+        Ops().Car.AttachTrailer(CarPtr(self), pTrailerCar);
     }
     bool PoolUpdate() const
     {
-        return Ops().Car.PoolUpdate(CarRef(self));
+        return Ops().Car.PoolUpdate(CarPtr(self));
     }
     void IncrementCarStats(int32_t car_kind) const
     {
-        Ops().Car.IncrementCarStats(CarRef(self), car_kind);
+        Ops().Car.IncrementCarStats(CarPtr(self), car_kind);
     }
     bool IsTrainModel() const
     {
-        return Ops().Car.IsTrainModel(CarRef(self));
+        return Ops().Car.IsTrainModel(CarPtr(self));
     }
     int32_t TakeShopEvent() const
     {
-        return Ops().Car.TakeShopEvent(CarRef(self));
+        return Ops().Car.TakeShopEvent(CarPtr(self));
     }
     int32_t TakeSoundEvent() const
     {
-        return Ops().Car.TakeSoundEvent(CarRef(self));
+        return Ops().Car.TakeSoundEvent(CarPtr(self));
     }
     bool HasEmergencyLights() const
     {
-        return Ops().Car.HasEmergencyLights(CarRef(self));
+        return Ops().Car.HasEmergencyLights(CarPtr(self));
     }
     bool IsTrailerInfo() const
     {
-        return Ops().Car.IsTrailerInfo(CarRef(self));
+        return Ops().Car.IsTrailerInfo(CarPtr(self));
     }
     void CancelDespawn() const
     {
-        Ops().Car.CancelDespawn(CarRef(self));
+        Ops().Car.CancelDespawn(CarPtr(self));
     }
     void SetEngineDamaged() const
     {
-        Ops().Car.SetEngineDamaged(CarRef(self));
+        Ops().Car.SetEngineDamaged(CarPtr(self));
     }
     void DespawnSoon() const
     {
-        Ops().Car.DespawnSoon(CarRef(self));
+        Ops().Car.DespawnSoon(CarPtr(self));
     }
     bool IsGunJeep() const
     {
-        return Ops().Car.IsGunJeep(CarRef(self));
+        return Ops().Car.IsGunJeep(CarPtr(self));
     }
     bool IsTank() const
     {
-        return Ops().Car.IsTank(CarRef(self));
+        return Ops().Car.IsTank(CarPtr(self));
     }
     bool IsFireTruck() const
     {
-        return Ops().Car.IsFireTruck(CarRef(self));
+        return Ops().Car.IsFireTruck(CarPtr(self));
     }
     bool IsDespawning() const
     {
-        return Ops().Car.IsDespawning(CarRef(self));
+        return Ops().Car.IsDespawning(CarPtr(self));
     }
     bool IsTruckCab() const
     {
-        return Ops().Car.IsTruckCab(CarRef(self));
+        return Ops().Car.IsTruckCab(CarPtr(self));
     }
     void GetXYZ(Fix16* pX, Fix16* pY, Fix16* pZ) const
     {
-        Ops().Car.GetXYZ(CarRef(self), pX, pY, pZ);
+        Ops().Car.GetXYZ(CarPtr(self), pX, pY, pZ);
     }
 };
 
@@ -362,6 +398,11 @@ struct CarAIView
     static uint32_t Size()
     {
         return Layouts().CarAI.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CarAIPtr operator&() const
+    {
+        return CarAIPtr(self);
     }
     char& mManeuverActive = Field<char>(self, Layouts().CarAI.mManeuverActive);
     char& mProbeX = Field<char>(self, Layouts().CarAI.mProbeX);
@@ -389,12 +430,14 @@ struct CarAIView
     int16_t& mRoutePos = Field<int16_t>(self, Layouts().CarAI.mRoutePos);
     uint16_t& mOffRoadTimer = Field<uint16_t>(self, Layouts().CarAI.mOffRoadTimer);
     int16_t& mObstacleTimer = Field<int16_t>(self, Layouts().CarAI.mObstacleTimer);
-    CarRef& mCarInCollision = Field<CarRef>(self, Layouts().CarAI.mCarInCollision);
-    CarRef& mYieldToCar = Field<CarRef>(self, Layouts().CarAI.mYieldToCar);
+    CarPtr& mCarInCollision = Field<CarPtr>(self, Layouts().CarAI.mCarInCollision);
+    CarPtr& mYieldToCar = Field<CarPtr>(self, Layouts().CarAI.mYieldToCar);
     Fix16& mMaxSpeed = Field<Fix16>(self, Layouts().CarAI.mMaxSpeed);
-    void SetCar(CarRef pCar) const
+    uint32_t& mFlags = Field<uint32_t>(self, Layouts().CarAI.mFlags);
+    CarAIFlags32& mBf24 = Field<CarAIFlags32>(self, Layouts().CarAI.mBf24);
+    void SetCar(CarPtr pCar) const
     {
-        Ops().CarAI.SetCar(CarAIRef(self), pCar);
+        Ops().CarAI.SetCar(CarAIPtr(self), pCar);
     }
 };
 
@@ -413,9 +456,14 @@ struct CarAIPoolView
     {
         return Layouts().CarAIPool.size;
     }
-    CarAIRef Allocate() const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CarAIPoolPtr operator&() const
     {
-        return Ops().CarAIPool.Allocate(CarAIPoolRef(self));
+        return CarAIPoolPtr(self);
+    }
+    CarAIPtr Allocate() const
+    {
+        return Ops().CarAIPool.Allocate(CarAIPoolPtr(self));
     }
 };
 
@@ -434,8 +482,13 @@ struct CarChaseTaskView
     {
         return Layouts().CarChaseTask.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CarChaseTaskPtr operator&() const
+    {
+        return CarChaseTaskPtr(self);
+    }
     char& mInUse = Field<char>(self, Layouts().CarChaseTask.mInUse);
-    PedRef& mpDriver = Field<PedRef>(self, Layouts().CarChaseTask.mpDriver);
+    PedPtr& mpDriver = Field<PedPtr>(self, Layouts().CarChaseTask.mpDriver);
 };
 
 // CarChaseTaskTable
@@ -453,10 +506,19 @@ struct CarChaseTaskTableView
     {
         return Layouts().CarChaseTaskTable.size;
     }
-    ViewArray<CarChaseTaskView, 20> mEntries{At(self, Layouts().CarChaseTaskTable.mEntries)};
-    void FreeEntry(CarChaseTaskRef pEntry) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CarChaseTaskTablePtr operator&() const
     {
-        Ops().CarChaseTaskTable.FreeEntry(CarChaseTaskTableRef(self), pEntry);
+        return CarChaseTaskTablePtr(self);
+    }
+    enum : uint32_t
+    {
+        k_max_entries = 20
+    };
+    ViewArray<CarChaseTaskView, 20> mEntries{At(self, Layouts().CarChaseTaskTable.mEntries)};
+    void FreeEntry(CarChaseTaskPtr pEntry) const
+    {
+        Ops().CarChaseTaskTable.FreeEntry(CarChaseTaskTablePtr(self), pEntry);
     }
 };
 
@@ -475,20 +537,25 @@ struct CarManagerView
     {
         return Layouts().CarManager.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CarManagerPtr operator&() const
+    {
+        return CarManagerPtr(self);
+    }
     int32_t& mLightStateA = Field<int32_t>(self, Layouts().CarManager.mLightStateA);
     int32_t& mRecycledCars = Field<int32_t>(self, Layouts().CarManager.mRecycledCars);
     int32_t& mProtoRecycledCars = Field<int32_t>(self, Layouts().CarManager.mProtoRecycledCars);
-    PedRef GetSpareDriver() const
+    PedPtr GetSpareDriver() const
     {
-        return Ops().CarManager.GetSpareDriver(CarManagerRef(self));
+        return Ops().CarManager.GetSpareDriver(CarManagerPtr(self));
     }
-    CarRef SpawnCarAt(Fix16 xpos, Fix16 ypos, Fix16 zpos, Ang16 rotation, int32_t car_info_idx, Fix16 scale) const
+    CarPtr SpawnCarAt(Fix16 xpos, Fix16 ypos, Fix16 zpos, Ang16 rotation, int32_t car_info_idx, Fix16 scale) const
     {
-        return Ops().CarManager.SpawnCarAt(CarManagerRef(self), xpos, ypos, zpos, rotation, car_info_idx, scale);
+        return Ops().CarManager.SpawnCarAt(CarManagerPtr(self), xpos, ypos, zpos, rotation, car_info_idx, scale);
     }
-    TrailerRef SpawnCabAndTrailer(Fix16 xpos, Fix16 ypos, Ang16 rotation, int32_t car_idx, int32_t trailer_idx) const
+    TrailerPtr SpawnCabAndTrailer(Fix16 xpos, Fix16 ypos, Ang16 rotation, int32_t car_idx, int32_t trailer_idx) const
     {
-        return Ops().CarManager.SpawnCabAndTrailer(CarManagerRef(self), xpos, ypos, rotation, car_idx, trailer_idx);
+        return Ops().CarManager.SpawnCabAndTrailer(CarManagerPtr(self), xpos, ypos, rotation, car_idx, trailer_idx);
     }
 };
 
@@ -506,6 +573,11 @@ struct CarPhysicsView
     static uint32_t Size()
     {
         return Layouts().CarPhysics.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CarPhysicsPtr operator&() const
+    {
+        return CarPhysicsPtr(self);
     }
     Fix16_Point& mVelReadOnly = Field<Fix16_Point>(self, Layouts().CarPhysics.mVelReadOnly);
     uint32_t& mDamagedUntilCycle = Field<uint32_t>(self, Layouts().CarPhysics.mDamagedUntilCycle);
@@ -547,13 +619,13 @@ struct CarPhysicsView
     char& mTpa = Field<char>(self, Layouts().CarPhysics.mTpa);
     uint8_t& mDriveWheelsLockedQ = Field<uint8_t>(self, Layouts().CarPhysics.mDriveWheelsLockedQ);
     char& mTurnDirection = Field<char>(self, Layouts().CarPhysics.mTurnDirection);
-    void SetSprite(SpriteRef pSprite) const
+    void SetSprite(SpritePtr pSprite) const
     {
-        Ops().CarPhysics.SetSprite(CarPhysicsRef(self), pSprite);
+        Ops().CarPhysics.SetSprite(CarPhysicsPtr(self), pSprite);
     }
     Fix16_Point get_linvel() const
     {
-        return Ops().CarPhysics.get_linvel(CarPhysicsRef(self));
+        return Ops().CarPhysics.get_linvel(CarPhysicsPtr(self));
     }
 };
 
@@ -572,25 +644,30 @@ struct Pool_Car_306View
     {
         return Layouts().Pool_Car_306.size;
     }
-    CarRef& mpStart = Field<CarRef>(self, Layouts().Pool_Car_306.mpStart);
-    CarRef& mpPrev = Field<CarRef>(self, Layouts().Pool_Car_306.mpPrev);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Pool_Car_306Ptr operator&() const
+    {
+        return Pool_Car_306Ptr(self);
+    }
+    CarPtr& mpStart = Field<CarPtr>(self, Layouts().Pool_Car_306.mpStart);
+    CarPtr& mpPrev = Field<CarPtr>(self, Layouts().Pool_Car_306.mpPrev);
     ViewArray<CarView, 306> mPool{At(self, Layouts().Pool_Car_306.mPool)};
     int16_t& field_X_count = Field<int16_t>(self, Layouts().Pool_Car_306.field_X_count);
-    CarRef GetFirstUsed() const
+    CarPtr GetFirstUsed() const
     {
-        return Ops().Pool_Car_306.GetFirstUsed(Pool_Car_306Ref(self));
+        return Ops().Pool_Car_306.GetFirstUsed(Pool_Car_306Ptr(self));
     }
-    int32_t PortFree(int32_t upTo) const
+    int32_t PortFree(int32_t upTo = 306) const
     {
-        return Ops().Pool_Car_306.PortFree(Pool_Car_306Ref(self), upTo);
+        return Ops().Pool_Car_306.PortFree(Pool_Car_306Ptr(self), upTo);
     }
-    void DeAllocate(CarRef pItem) const
+    void DeAllocate(CarPtr pItem) const
     {
-        Ops().Pool_Car_306.DeAllocate(Pool_Car_306Ref(self), pItem);
+        Ops().Pool_Car_306.DeAllocate(Pool_Car_306Ptr(self), pItem);
     }
-    CarRef FindAndDeAllocate(CarRef pToFind) const
+    CarPtr FindAndDeAllocate(CarPtr pToFind) const
     {
-        return Ops().Pool_Car_306.FindAndDeAllocate(Pool_Car_306Ref(self), pToFind);
+        return Ops().Pool_Car_306.FindAndDeAllocate(Pool_Car_306Ptr(self), pToFind);
     }
 };
 
@@ -608,6 +685,11 @@ struct CarPoolView
     static uint32_t Size()
     {
         return Layouts().CarPool.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CarPoolPtr operator&() const
+    {
+        return CarPoolPtr(self);
     }
     Pool_Car_306View mPool{At(self, Layouts().CarPool.mPool)};
 };
@@ -627,6 +709,11 @@ struct SpriteList_4_dtorView : SpriteListView
     {
         return Layouts().SpriteList_4_dtor.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    SpriteList_4_dtorPtr operator&() const
+    {
+        return SpriteList_4_dtorPtr(self);
+    }
 };
 
 // Char
@@ -643,6 +730,11 @@ struct CharView
     static uint32_t Size()
     {
         return Layouts().Char.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CharPtr operator&() const
+    {
+        return CharPtr(self);
     }
     int32_t& mPedState1 = Field<int32_t>(self, Layouts().Char.mPedState1);
     int32_t& mPedState2 = Field<int32_t>(self, Layouts().Char.mPedState2);
@@ -665,31 +757,31 @@ struct CharView
     int8_t& mFrameTimer = Field<int8_t>(self, Layouts().Char.mFrameTimer);
     int8_t& mFrameDelay = Field<int8_t>(self, Layouts().Char.mFrameDelay);
     Ang16& mRepulsionRotation = Field<Ang16>(self, Layouts().Char.mRepulsionRotation);
-    CharRef& mpNext = Field<CharRef>(self, Layouts().Char.mpNext);
-    PedRef& mpPed = Field<PedRef>(self, Layouts().Char.mpPed);
-    SpriteRef& mSpritePtr = Field<SpriteRef>(self, Layouts().Char.mSpritePtr);
-    CarRef& mTargetCar = Field<CarRef>(self, Layouts().Char.mTargetCar);
+    CharPtr& mpNext = Field<CharPtr>(self, Layouts().Char.mpNext);
+    PedPtr& mpPed = Field<PedPtr>(self, Layouts().Char.mpPed);
+    SpritePtr& mSpritePtr = Field<SpritePtr>(self, Layouts().Char.mSpritePtr);
+    CarPtr& mTargetCar = Field<CarPtr>(self, Layouts().Char.mTargetCar);
     SpriteList_4_dtorView mObj2c{At(self, Layouts().Char.mObj2c)};
     Fix16_Point_POD& mVelocityVector = Field<Fix16_Point_POD>(self, Layouts().Char.mVelocityVector);
     void SetSpriteNum(int32_t num) const
     {
-        Ops().Char.SetSpriteNum(CharRef(self), num);
+        Ops().Char.SetSpriteNum(CharPtr(self), num);
     }
     void Set_F8_ped_state_1_433910(int32_t ped_state) const
     {
-        Ops().Char.Set_F8_ped_state_1_433910(CharRef(self), ped_state);
+        Ops().Char.Set_F8_ped_state_1_433910(CharPtr(self), ped_state);
     }
     void set_rotation(Ang16 rotation) const
     {
-        Ops().Char.set_rotation(CharRef(self), rotation);
+        Ops().Char.set_rotation(CharPtr(self), rotation);
     }
     void SetPedState2(int32_t new_state) const
     {
-        Ops().Char.SetPedState2(CharRef(self), new_state);
+        Ops().Char.SetPedState2(CharPtr(self), new_state);
     }
     void DrownPed() const
     {
-        Ops().Char.DrownPed(CharRef(self));
+        Ops().Char.DrownPed(CharPtr(self));
     }
 };
 
@@ -708,11 +800,16 @@ struct PoolBasic_Char_400View
     {
         return Layouts().PoolBasic_Char_400.size;
     }
-    CharRef& mpHead = Field<CharRef>(self, Layouts().PoolBasic_Char_400.mpHead);
-    ViewArray<CharView, 400> mPool{At(self, Layouts().PoolBasic_Char_400.mPool)};
-    int32_t PortFree(int32_t upTo) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PoolBasic_Char_400Ptr operator&() const
     {
-        return Ops().PoolBasic_Char_400.PortFree(PoolBasic_Char_400Ref(self), upTo);
+        return PoolBasic_Char_400Ptr(self);
+    }
+    CharPtr& mpHead = Field<CharPtr>(self, Layouts().PoolBasic_Char_400.mpHead);
+    ViewArray<CharView, 400> mPool{At(self, Layouts().PoolBasic_Char_400.mPool)};
+    int32_t PortFree(int32_t upTo = 400) const
+    {
+        return Ops().PoolBasic_Char_400.PortFree(PoolBasic_Char_400Ptr(self), upTo);
     }
 };
 
@@ -731,10 +828,15 @@ struct CharPoolView
     {
         return Layouts().CharPool.size;
     }
-    PoolBasic_Char_400View mPool{At(self, Layouts().CharPool.mPool)};
-    void DeAllocate(CharRef pChar) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CharPoolPtr operator&() const
     {
-        Ops().CharPool.DeAllocate(CharPoolRef(self), pChar);
+        return CharPoolPtr(self);
+    }
+    PoolBasic_Char_400View mPool{At(self, Layouts().CharPool.mPool)};
+    void DeAllocate(CharPtr pChar) const
+    {
+        Ops().CharPool.DeAllocate(CharPoolPtr(self), pChar);
     }
 };
 
@@ -753,10 +855,19 @@ struct CollisionSoundQueueView
     {
         return Layouts().CollisionSoundQueue.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CollisionSoundQueuePtr operator&() const
+    {
+        return CollisionSoundQueuePtr(self);
+    }
+    enum : uint32_t
+    {
+        k_max_events = 80
+    };
     int32_t& mCount = Field<int32_t>(self, Layouts().CollisionSoundQueue.mCount);
     void Reset() const
     {
-        Ops().CollisionSoundQueue.Reset(CollisionSoundQueueRef(self));
+        Ops().CollisionSoundQueue.Reset(CollisionSoundQueuePtr(self));
     }
 };
 
@@ -774,6 +885,11 @@ struct CrimeReportQueueView
     static uint32_t Size()
     {
         return Layouts().CrimeReportQueue.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    CrimeReportQueuePtr operator&() const
+    {
+        return CrimeReportQueuePtr(self);
     }
     uint16_t& mWriteIdx = Field<uint16_t>(self, Layouts().CrimeReportQueue.mWriteIdx);
     uint16_t& mReadIdx = Field<uint16_t>(self, Layouts().CrimeReportQueue.mReadIdx);
@@ -794,8 +910,13 @@ struct DoorView
     {
         return Layouts().Door.size;
     }
-    DoorDataRef& mPrimaryDoorData = Field<DoorDataRef>(self, Layouts().Door.mPrimaryDoorData);
-    DoorDataRef& mSecondaryDoorData = Field<DoorDataRef>(self, Layouts().Door.mSecondaryDoorData);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    DoorPtr operator&() const
+    {
+        return DoorPtr(self);
+    }
+    DoorDataPtr& mPrimaryDoorData = Field<DoorDataPtr>(self, Layouts().Door.mPrimaryDoorData);
+    DoorDataPtr& mSecondaryDoorData = Field<DoorDataPtr>(self, Layouts().Door.mSecondaryDoorData);
 };
 
 // DoorData
@@ -812,6 +933,11 @@ struct DoorDataView
     static uint32_t Size()
     {
         return Layouts().DoorData.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    DoorDataPtr operator&() const
+    {
+        return DoorDataPtr(self);
     }
     uint8_t& mX = Field<uint8_t>(self, Layouts().DoorData.mX);
     uint8_t& mY = Field<uint8_t>(self, Layouts().DoorData.mY);
@@ -833,6 +959,11 @@ struct DoorPoolView
     {
         return Layouts().DoorPool.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    DoorPoolPtr operator&() const
+    {
+        return DoorPoolPtr(self);
+    }
     ViewArray<DoorView, 22> mDoors{At(self, Layouts().DoorPool.mDoors)};
     uint16_t& mCount = Field<uint16_t>(self, Layouts().DoorPool.mCount);
 };
@@ -852,13 +983,18 @@ struct ExplosionView
     {
         return Layouts().Explosion.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    ExplosionPtr operator&() const
+    {
+        return ExplosionPtr(self);
+    }
     int32_t& mType = Field<int32_t>(self, Layouts().Explosion.mType);
-    ObjectRef& mpObj2C = Field<ObjectRef>(self, Layouts().Explosion.mpObj2C);
+    ObjectPtr& mpObj2C = Field<ObjectPtr>(self, Layouts().Explosion.mpObj2C);
     uint16_t& mTimer = Field<uint16_t>(self, Layouts().Explosion.mTimer);
     int32_t& mOwnerPedId = Field<int32_t>(self, Layouts().Explosion.mOwnerPedId);
     bool IsFireType() const
     {
-        return Ops().Explosion.IsFireType(ExplosionRef(self));
+        return Ops().Explosion.IsFireType(ExplosionPtr(self));
     }
 };
 
@@ -876,6 +1012,11 @@ struct ExplosionPoolView
     static uint32_t Size()
     {
         return Layouts().ExplosionPool.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    ExplosionPoolPtr operator&() const
+    {
+        return ExplosionPoolPtr(self);
     }
     ViewArray<ExplosionView, 40> mExplosions{At(self, Layouts().ExplosionPool.mExplosions)};
     bool (&mbUsed)[40] = Field<bool [40]>(self, Layouts().ExplosionPool.mbUsed);
@@ -896,6 +1037,11 @@ struct ExplosionPool_3D4View
     {
         return Layouts().ExplosionPool_3D4.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    ExplosionPool_3D4Ptr operator&() const
+    {
+        return ExplosionPool_3D4Ptr(self);
+    }
     ViewArray<ExplosionView, 20> mExplosions{At(self, Layouts().ExplosionPool_3D4.mExplosions)};
     bool (&mbUsed)[20] = Field<bool [20]>(self, Layouts().ExplosionPool_3D4.mbUsed);
 };
@@ -914,6 +1060,11 @@ struct FrontendView
     static uint32_t Size()
     {
         return Layouts().Frontend.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    FrontendPtr operator&() const
+    {
+        return FrontendPtr(self);
     }
     static int32_t GetMaxTextWidth(wchar_t* pStr, uint16_t font_type)
     {
@@ -936,47 +1087,52 @@ struct GameView
     {
         return Layouts().Game.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    GamePtr operator&() const
+    {
+        return GamePtr(self);
+    }
     int32_t& mGameState = Field<int32_t>(self, Layouts().Game.mGameState);
-    PlayerRef (&mPlayers)[10] = Field<PlayerRef [10]>(self, Layouts().Game.mPlayers);
+    PlayerPtr (&mPlayers)[10] = Field<PlayerPtr [10]>(self, Layouts().Game.mPlayers);
     uint8_t& mNumPlayers = Field<uint8_t>(self, Layouts().Game.mNumPlayers);
     uint8_t& mLocalPlayerIdx = Field<uint8_t>(self, Layouts().Game.mLocalPlayerIdx);
     int32_t& mNetworkFrameMs = Field<int32_t>(self, Layouts().Game.mNetworkFrameMs);
-    PlayerRef& mLocalPlayer = Field<PlayerRef>(self, Layouts().Game.mLocalPlayer);
+    PlayerPtr& mLocalPlayer = Field<PlayerPtr>(self, Layouts().Game.mLocalPlayer);
     int32_t GetExitType() const
     {
-        return Ops().Game.GetExitType(GameRef(self));
+        return Ops().Game.GetExitType(GamePtr(self));
     }
     int32_t GetFrameDurationMs() const
     {
-        return Ops().Game.GetFrameDurationMs(GameRef(self));
+        return Ops().Game.GetFrameDurationMs(GamePtr(self));
     }
     void ExitGameNoBonus(int32_t new_timer, int32_t exit_type) const
     {
-        Ops().Game.ExitGameNoBonus(GameRef(self), new_timer, exit_type);
+        Ops().Game.ExitGameNoBonus(GamePtr(self), new_timer, exit_type);
     }
     void SetScreenSize(uint32_t width, uint32_t height) const
     {
-        Ops().Game.SetScreenSize(GameRef(self), width, height);
+        Ops().Game.SetScreenSize(GamePtr(self), width, height);
     }
     void UpdateAllPlayersControls() const
     {
-        Ops().Game.UpdateAllPlayersControls(GameRef(self));
+        Ops().Game.UpdateAllPlayersControls(GamePtr(self));
     }
     void UpdateGame() const
     {
-        Ops().Game.UpdateGame(GameRef(self));
+        Ops().Game.UpdateGame(GamePtr(self));
     }
-    PlayerRef GetFirstPlayerWithoutPed() const
+    PlayerPtr GetFirstPlayerWithoutPed() const
     {
-        return Ops().Game.GetFirstPlayerWithoutPed(GameRef(self));
+        return Ops().Game.GetFirstPlayerWithoutPed(GamePtr(self));
     }
-    PlayerRef IterateFirstPlayer() const
+    PlayerPtr IterateFirstPlayer() const
     {
-        return Ops().Game.IterateFirstPlayer(GameRef(self));
+        return Ops().Game.IterateFirstPlayer(GamePtr(self));
     }
-    PlayerRef IterateNextPlayer() const
+    PlayerPtr IterateNextPlayer() const
     {
-        return Ops().Game.IterateNextPlayer(GameRef(self));
+        return Ops().Game.IterateNextPlayer(GamePtr(self));
     }
 };
 
@@ -995,31 +1151,36 @@ struct GameSessionView
     {
         return Layouts().GameSession.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    GameSessionPtr operator&() const
+    {
+        return GameSessionPtr(self);
+    }
     int16_t (&mFragsList)[10] = Field<int16_t [10]>(self, Layouts().GameSession.mFragsList);
     int32_t (&mPointsList)[10] = Field<int32_t [10]>(self, Layouts().GameSession.mPointsList);
     char* SetMapName(char* pName) const
     {
-        return Ops().GameSession.SetMapName(GameSessionRef(self), pName);
+        return Ops().GameSession.SetMapName(GameSessionPtr(self), pName);
     }
     char* SetStyleName(char* pName) const
     {
-        return Ops().GameSession.SetStyleName(GameSessionRef(self), pName);
+        return Ops().GameSession.SetStyleName(GameSessionPtr(self), pName);
     }
     char* SetScriptName(char* pName) const
     {
-        return Ops().GameSession.SetScriptName(GameSessionRef(self), pName);
+        return Ops().GameSession.SetScriptName(GameSessionPtr(self), pName);
     }
     char* GetStyleName() const
     {
-        return Ops().GameSession.GetStyleName(GameSessionRef(self));
+        return Ops().GameSession.GetStyleName(GameSessionPtr(self));
     }
     uint8_t GetMultiplayerGamemode() const
     {
-        return Ops().GameSession.GetMultiplayerGamemode(GameSessionRef(self));
+        return Ops().GameSession.GetMultiplayerGamemode(GameSessionPtr(self));
     }
     void SetPlayerName(uint16_t player_idx, wchar_t* pName) const
     {
-        Ops().GameSession.SetPlayerName(GameSessionRef(self), player_idx, pName);
+        Ops().GameSession.SetPlayerName(GameSessionPtr(self), player_idx, pName);
     }
 };
 
@@ -1038,6 +1199,11 @@ struct GangView
     {
         return Layouts().Gang.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    GangPtr operator&() const
+    {
+        return GangPtr(self);
+    }
 };
 
 // GangPool
@@ -1054,6 +1220,11 @@ struct GangPoolView
     static uint32_t Size()
     {
         return Layouts().GangPool.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    GangPoolPtr operator&() const
+    {
+        return GangPoolPtr(self);
     }
     ViewArray<GangView, 10> mGangList{At(self, Layouts().GangPool.mGangList)};
 };
@@ -1073,9 +1244,64 @@ struct GridCellView
     {
         return Layouts().GridCell.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    GridCellPtr operator&() const
+    {
+        return GridCellPtr(self);
+    }
     uint8_t& mX = Field<uint8_t>(self, Layouts().GridCell.mX);
-    GridSpriteLinkRef& mpSpriteLinks = Field<GridSpriteLinkRef>(self, Layouts().GridCell.mpSpriteLinks);
-    GridCellRef& mpNext = Field<GridCellRef>(self, Layouts().GridCell.mpNext);
+    GridSpriteLinkPtr& mpSpriteLinks = Field<GridSpriteLinkPtr>(self, Layouts().GridCell.mpSpriteLinks);
+    GridCellPtr& mpNext = Field<GridCellPtr>(self, Layouts().GridCell.mpNext);
+};
+
+// PoolBasic<GridCell, 6000>
+struct PoolBasic_GridCell_6000View
+{
+    void* self;
+    explicit PoolBasic_GridCell_6000View(void* p) : self(p)
+    {
+    }
+    PoolBasic_GridCell_6000View* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().PoolBasic_GridCell_6000.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PoolBasic_GridCell_6000Ptr operator&() const
+    {
+        return PoolBasic_GridCell_6000Ptr(self);
+    }
+    GridCellPtr& mpHead = Field<GridCellPtr>(self, Layouts().PoolBasic_GridCell_6000.mpHead);
+    ViewArray<GridCellView, 6000> mPool{At(self, Layouts().PoolBasic_GridCell_6000.mPool)};
+    int32_t PortFree(int32_t upTo = 6000) const
+    {
+        return Ops().PoolBasic_GridCell_6000.PortFree(PoolBasic_GridCell_6000Ptr(self), upTo);
+    }
+};
+
+// GridCell_Pool
+struct GridCell_PoolView : PoolBasic_GridCell_6000View
+{
+    void* self;
+    explicit GridCell_PoolView(void* p) : PoolBasic_GridCell_6000View(p), self(p)
+    {
+    }
+    GridCell_PoolView* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().GridCell_Pool.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    GridCell_PoolPtr operator&() const
+    {
+        return GridCell_PoolPtr(self);
+    }
 };
 
 // GridSpriteLink
@@ -1093,8 +1319,63 @@ struct GridSpriteLinkView
     {
         return Layouts().GridSpriteLink.size;
     }
-    SpriteRef& mpSprite = Field<SpriteRef>(self, Layouts().GridSpriteLink.mpSprite);
-    GridSpriteLinkRef& mpNext = Field<GridSpriteLinkRef>(self, Layouts().GridSpriteLink.mpNext);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    GridSpriteLinkPtr operator&() const
+    {
+        return GridSpriteLinkPtr(self);
+    }
+    SpritePtr& mpSprite = Field<SpritePtr>(self, Layouts().GridSpriteLink.mpSprite);
+    GridSpriteLinkPtr& mpNext = Field<GridSpriteLinkPtr>(self, Layouts().GridSpriteLink.mpNext);
+};
+
+// PoolBasic<GridSpriteLink, 4096>
+struct PoolBasic_GridSpriteLink_4096View
+{
+    void* self;
+    explicit PoolBasic_GridSpriteLink_4096View(void* p) : self(p)
+    {
+    }
+    PoolBasic_GridSpriteLink_4096View* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().PoolBasic_GridSpriteLink_4096.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PoolBasic_GridSpriteLink_4096Ptr operator&() const
+    {
+        return PoolBasic_GridSpriteLink_4096Ptr(self);
+    }
+    GridSpriteLinkPtr& mpHead = Field<GridSpriteLinkPtr>(self, Layouts().PoolBasic_GridSpriteLink_4096.mpHead);
+    ViewArray<GridSpriteLinkView, 4096> mPool{At(self, Layouts().PoolBasic_GridSpriteLink_4096.mPool)};
+    int32_t PortFree(int32_t upTo = 4096) const
+    {
+        return Ops().PoolBasic_GridSpriteLink_4096.PortFree(PoolBasic_GridSpriteLink_4096Ptr(self), upTo);
+    }
+};
+
+// GridSpriteLink_Pool
+struct GridSpriteLink_PoolView : PoolBasic_GridSpriteLink_4096View
+{
+    void* self;
+    explicit GridSpriteLink_PoolView(void* p) : PoolBasic_GridSpriteLink_4096View(p), self(p)
+    {
+    }
+    GridSpriteLink_PoolView* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().GridSpriteLink_Pool.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    GridSpriteLink_PoolPtr operator&() const
+    {
+        return GridSpriteLink_PoolPtr(self);
+    }
 };
 
 // Hud_ArrowGangInfo
@@ -1111,6 +1392,11 @@ struct Hud_ArrowGangInfoView
     static uint32_t Size()
     {
         return Layouts().Hud_ArrowGangInfo.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Hud_ArrowGangInfoPtr operator&() const
+    {
+        return Hud_ArrowGangInfoPtr(self);
     }
     char& mInUse = Field<char>(self, Layouts().Hud_ArrowGangInfo.mInUse);
 };
@@ -1129,6 +1415,11 @@ struct Hud_ArrowTargetsView
     static uint32_t Size()
     {
         return Layouts().Hud_ArrowTargets.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Hud_ArrowTargetsPtr operator&() const
+    {
+        return Hud_ArrowTargetsPtr(self);
     }
     int16_t& mArrowSprtIdx = Field<int16_t>(self, Layouts().Hud_ArrowTargets.mArrowSprtIdx);
     Hud_ArrowGangInfoView mGangInfo{At(self, Layouts().Hud_ArrowTargets.mGangInfo)};
@@ -1150,10 +1441,15 @@ struct Hud_ArrowView
     {
         return Layouts().Hud_Arrow.size;
     }
-    Hud_ArrowTargetsView mTargets{At(self, Layouts().Hud_Arrow.mTargets)};
-    void SetPlayerArrowColour(PedRef pPed) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Hud_ArrowPtr operator&() const
     {
-        Ops().Hud_Arrow.SetPlayerArrowColour(Hud_ArrowRef(self), pPed);
+        return Hud_ArrowPtr(self);
+    }
+    Hud_ArrowTargetsView mTargets{At(self, Layouts().Hud_Arrow.mTargets)};
+    void SetPlayerArrowColour(PedPtr pPed) const
+    {
+        Ops().Hud_Arrow.SetPlayerArrowColour(Hud_ArrowPtr(self), pPed);
     }
 };
 
@@ -1172,10 +1468,15 @@ struct Hud_Arrow_7C_ArrayView
     {
         return Layouts().Hud_Arrow_7C_Array.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Hud_Arrow_7C_ArrayPtr operator&() const
+    {
+        return Hud_Arrow_7C_ArrayPtr(self);
+    }
     ViewArray<Hud_ArrowView, 17> mArray{At(self, Layouts().Hud_Arrow_7C_Array.mArray)};
     void CreatePlayerArrows() const
     {
-        Ops().Hud_Arrow_7C_Array.CreatePlayerArrows(Hud_Arrow_7C_ArrayRef(self));
+        Ops().Hud_Arrow_7C_Array.CreatePlayerArrows(Hud_Arrow_7C_ArrayPtr(self));
     }
 };
 
@@ -1194,9 +1495,14 @@ struct Hud_MpMessageView
     {
         return Layouts().Hud_MpMessage.size;
     }
-    void AnnounceKill(PlayerRef killer, PlayerRef victim) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Hud_MpMessagePtr operator&() const
     {
-        Ops().Hud_MpMessage.AnnounceKill(Hud_MpMessageRef(self), killer, victim);
+        return Hud_MpMessagePtr(self);
+    }
+    void AnnounceKill(PlayerPtr killer, PlayerPtr victim) const
+    {
+        Ops().Hud_MpMessage.AnnounceKill(Hud_MpMessagePtr(self), killer, victim);
     }
 };
 
@@ -1215,8 +1521,35 @@ struct HudView
     {
         return Layouts().Hud.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    HudPtr operator&() const
+    {
+        return HudPtr(self);
+    }
     Hud_Arrow_7C_ArrayView mArrows{At(self, Layouts().Hud.mArrows)};
     Hud_MpMessageView mMpMessage{At(self, Layouts().Hud.mMpMessage)};
+};
+
+// Light
+struct LightView
+{
+    void* self;
+    explicit LightView(void* p) : self(p)
+    {
+    }
+    LightView* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().Light.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    LightPtr operator&() const
+    {
+        return LightPtr(self);
+    }
 };
 
 // MapRenderer
@@ -1233,6 +1566,11 @@ struct MapRendererView
     static uint32_t Size()
     {
         return Layouts().MapRenderer.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    MapRendererPtr operator&() const
+    {
+        return MapRendererPtr(self);
     }
     Fix16& mAmbient = Field<Fix16>(self, Layouts().MapRenderer.mAmbient);
     Fix16& mTargetAmbient = Field<Fix16>(self, Layouts().MapRenderer.mTargetAmbient);
@@ -1254,43 +1592,48 @@ struct Map_0x370View
     {
         return Layouts().Map_0x370.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Map_0x370Ptr operator&() const
+    {
+        return Map_0x370Ptr(self);
+    }
     gmp_map_zone*& mpZoneData = Field<gmp_map_zone*>(self, Layouts().Map_0x370.mpZoneData);
-    gmp_zone_listRef& mpZones = Field<gmp_zone_listRef>(self, Layouts().Map_0x370.mpZones);
+    gmp_zone_listPtr& mpZones = Field<gmp_zone_listPtr>(self, Layouts().Map_0x370.mpZones);
     gmp_map_zone* GetNextZoneOfTypeRoundRobin(uint8_t zone_type) const
     {
-        return Ops().Map_0x370.GetNextZoneOfTypeRoundRobin(Map_0x370Ref(self), zone_type);
+        return Ops().Map_0x370.GetNextZoneOfTypeRoundRobin(Map_0x370Ptr(self), zone_type);
     }
     gmp_map_zone* GetZone(uint16_t zone_idx) const
     {
-        return Ops().Map_0x370.GetZone(Map_0x370Ref(self), zone_idx);
+        return Ops().Map_0x370.GetZone(Map_0x370Ptr(self), zone_idx);
     }
     gmp_block_info* GetBlock(int32_t x_coord, int32_t y_coord, int32_t z_coord) const
     {
-        return Ops().Map_0x370.GetBlock(Map_0x370Ref(self), x_coord, y_coord, z_coord);
+        return Ops().Map_0x370.GetBlock(Map_0x370Ptr(self), x_coord, y_coord, z_coord);
     }
     gmp_block_info* FindHighestBlockForCoord(int32_t x, int32_t y, int32_t* found_z) const
     {
-        return Ops().Map_0x370.FindHighestBlockForCoord(Map_0x370Ref(self), x, y, found_z);
+        return Ops().Map_0x370.FindHighestBlockForCoord(Map_0x370Ptr(self), x, y, found_z);
     }
     Fix16 FindGroundZForCoord(Fix16 x_pos, Fix16 y_pos) const
     {
-        return Ops().Map_0x370.FindGroundZForCoord(Map_0x370Ref(self), x_pos, y_pos);
+        return Ops().Map_0x370.FindGroundZForCoord(Map_0x370Ptr(self), x_pos, y_pos);
     }
     gmp_block_info* FindRailwayAtCoord(int32_t x, int32_t y, int32_t& found_z) const
     {
-        return Ops().Map_0x370.FindRailwayAtCoord(Map_0x370Ref(self), x, y, found_z);
+        return Ops().Map_0x370.FindRailwayAtCoord(Map_0x370Ptr(self), x, y, found_z);
     }
     void SnapZToRailway(Fix16 x, Fix16 y, Fix16* pZ, bool bDontFlip, bool bReverse) const
     {
-        Ops().Map_0x370.SnapZToRailway(Map_0x370Ref(self), x, y, pZ, bDontFlip, bReverse);
+        Ops().Map_0x370.SnapZToRailway(Map_0x370Ptr(self), x, y, pZ, bDontFlip, bReverse);
     }
     int32_t AdvanceAlongRailway(Fix16* pX, Fix16* pY, Fix16* pZ, Fix16 dist) const
     {
-        return Ops().Map_0x370.AdvanceAlongRailway(Map_0x370Ref(self), pX, pY, pZ, dist);
+        return Ops().Map_0x370.AdvanceAlongRailway(Map_0x370Ptr(self), pX, pY, pZ, dist);
     }
     int32_t AdvanceAlongRailwayChecked(Fix16* pX, Fix16* pY, Fix16* pZ, Fix16 dist) const
     {
-        return Ops().Map_0x370.AdvanceAlongRailwayChecked(Map_0x370Ref(self), pX, pY, pZ, dist);
+        return Ops().Map_0x370.AdvanceAlongRailwayChecked(Map_0x370Ptr(self), pX, pY, pZ, dist);
     }
 };
 
@@ -1309,6 +1652,11 @@ struct Network_Game_SessionView
     {
         return Layouts().Network_Game_Session.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Network_Game_SessionPtr operator&() const
+    {
+        return Network_Game_SessionPtr(self);
+    }
     uint32_t& mPlayersCount = Field<uint32_t>(self, Layouts().Network_Game_Session.mPlayersCount);
 };
 
@@ -1326,6 +1674,11 @@ struct NetPlayView
     static uint32_t Size()
     {
         return Layouts().NetPlay.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    NetPlayPtr operator&() const
+    {
+        return NetPlayPtr(self);
     }
     char& mbModem = Field<char>(self, Layouts().NetPlay.mbModem);
     char& mModemNum = Field<char>(self, Layouts().NetPlay.mModemNum);
@@ -1352,6 +1705,11 @@ struct NetworkGameSettingsView
     {
         return Layouts().NetworkGameSettings.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    NetworkGameSettingsPtr operator&() const
+    {
+        return NetworkGameSettingsPtr(self);
+    }
     uint32_t& mGameSpeed = Field<uint32_t>(self, Layouts().NetworkGameSettings.mGameSpeed);
     uint32_t& mFragLimit = Field<uint32_t>(self, Layouts().NetworkGameSettings.mFragLimit);
     uint32_t& mGameType = Field<uint32_t>(self, Layouts().NetworkGameSettings.mGameType);
@@ -1374,6 +1732,11 @@ struct Network_PlayerInputsView
     {
         return Layouts().Network_PlayerInputs.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Network_PlayerInputsPtr operator&() const
+    {
+        return Network_PlayerInputsPtr(self);
+    }
     Network_InputData (&mInputs)[10] = Field<Network_InputData [10]>(self, Layouts().Network_PlayerInputs.mInputs);
 };
 
@@ -1392,8 +1755,13 @@ struct Object_TAnyView
     {
         return Layouts().Object_TAny.size;
     }
-    ExplosionRef& pExplosion = Field<ExplosionRef>(self, Layouts().Object_TAny.pExplosion);
-    Object_8Ref& o8 = Field<Object_8Ref>(self, Layouts().Object_TAny.o8);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Object_TAnyPtr operator&() const
+    {
+        return Object_TAnyPtr(self);
+    }
+    ExplosionPtr& pExplosion = Field<ExplosionPtr>(self, Layouts().Object_TAny.pExplosion);
+    Object_8Ptr& o8 = Field<Object_8Ptr>(self, Layouts().Object_TAny.o8);
 };
 
 // Object
@@ -1411,10 +1779,16 @@ struct ObjectView
     {
         return Layouts().Object.size;
     }
-    SpriteRef& mSprite = Field<SpriteRef>(self, Layouts().Object.mSprite);
-    ObjectDefinitionRef& mDefinition = Field<ObjectDefinitionRef>(self, Layouts().Object.mDefinition);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    ObjectPtr operator&() const
+    {
+        return ObjectPtr(self);
+    }
+    ObjectPtr& mpNext = Field<ObjectPtr>(self, Layouts().Object.mpNext);
+    SpritePtr& mSprite = Field<SpritePtr>(self, Layouts().Object.mSprite);
+    ObjectDefinitionPtr& mDefinition = Field<ObjectDefinitionPtr>(self, Layouts().Object.mDefinition);
     Object_TAnyView mpAny{At(self, Layouts().Object.mpAny)};
-    Object_3CRef& mObj3c = Field<Object_3CRef>(self, Layouts().Object.mObj3c);
+    Object_3CPtr& mObj3c = Field<Object_3CPtr>(self, Layouts().Object.mObj3c);
     int32_t& mId = Field<int32_t>(self, Layouts().Object.mId);
     int32_t& mModel = Field<int32_t>(self, Layouts().Object.mModel);
     bool& mHasExplosion = Field<bool>(self, Layouts().Object.mHasExplosion);
@@ -1425,39 +1799,39 @@ struct ObjectView
     char& mUnused2B = Field<char>(self, Layouts().Object.mUnused2B);
     bool PoolUpdate() const
     {
-        return Ops().Object.PoolUpdate(ObjectRef(self));
+        return Ops().Object.PoolUpdate(ObjectPtr(self));
     }
     void AssignToBucket() const
     {
-        Ops().Object.AssignToBucket(ObjectRef(self));
+        Ops().Object.AssignToBucket(ObjectPtr(self));
     }
     void RemoveFromCollisionBuckets() const
     {
-        Ops().Object.RemoveFromCollisionBuckets(ObjectRef(self));
+        Ops().Object.RemoveFromCollisionBuckets(ObjectPtr(self));
     }
     void SetDamageOwner(uint8_t ped_ref_idx) const
     {
-        Ops().Object.SetDamageOwner(ObjectRef(self), ped_ref_idx);
+        Ops().Object.SetDamageOwner(ObjectPtr(self), ped_ref_idx);
     }
     void RequestRemoval() const
     {
-        Ops().Object.RequestRemoval(ObjectRef(self));
+        Ops().Object.RequestRemoval(ObjectPtr(self));
     }
     void Dealloc() const
     {
-        Ops().Object.Dealloc(ObjectRef(self));
+        Ops().Object.Dealloc(ObjectPtr(self));
     }
     bool IsFireExplosion() const
     {
-        return Ops().Object.IsFireExplosion(ObjectRef(self));
+        return Ops().Object.IsFireExplosion(ObjectPtr(self));
     }
     void SetO8Timer(int16_t timer) const
     {
-        Ops().Object.SetO8Timer(ObjectRef(self), timer);
+        Ops().Object.SetO8Timer(ObjectPtr(self), timer);
     }
     bool IsPickup() const
     {
-        return Ops().Object.IsPickup(ObjectRef(self));
+        return Ops().Object.IsPickup(ObjectPtr(self));
     }
 };
 
@@ -1475,6 +1849,11 @@ struct ObjectDefinitionView
     static uint32_t Size()
     {
         return Layouts().ObjectDefinition.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    ObjectDefinitionPtr operator&() const
+    {
+        return ObjectDefinitionPtr(self);
     }
     int32_t& mBehaviorType = Field<int32_t>(self, Layouts().ObjectDefinition.mBehaviorType);
     int32_t& mCollisionBucketCategory = Field<int32_t>(self, Layouts().ObjectDefinition.mCollisionBucketCategory);
@@ -1495,7 +1874,16 @@ struct ObjectDefinitionsView
     {
         return Layouts().ObjectDefinitions.size;
     }
-    ObjectDefinitionRef (&mDefinitionByIdx)[300] = Field<ObjectDefinitionRef [300]>(self, Layouts().ObjectDefinitions.mDefinitionByIdx);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    ObjectDefinitionsPtr operator&() const
+    {
+        return ObjectDefinitionsPtr(self);
+    }
+    enum : uint32_t
+    {
+        k_max_definitions = 300
+    };
+    ObjectDefinitionPtr (&mDefinitionByIdx)[300] = Field<ObjectDefinitionPtr [300]>(self, Layouts().ObjectDefinitions.mDefinitionByIdx);
 };
 
 // Object_3C
@@ -1513,8 +1901,14 @@ struct Object_3CView
     {
         return Layouts().Object_3C.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Object_3CPtr operator&() const
+    {
+        return Object_3CPtr(self);
+    }
     SpriteListView mAttachedSprites{At(self, Layouts().Object_3C.mAttachedSprites)};
     Ang16& mAngle = Field<Ang16>(self, Layouts().Object_3C.mAngle);
+    Object_3CPtr& mpNext = Field<Object_3CPtr>(self, Layouts().Object_3C.mpNext);
     Fix16& mSpeed = Field<Fix16>(self, Layouts().Object_3C.mSpeed);
     Fix16& mZSpeed = Field<Fix16>(self, Layouts().Object_3C.mZSpeed);
     Fix16& mSavedSpeed = Field<Fix16>(self, Layouts().Object_3C.mSavedSpeed);
@@ -1524,6 +1918,56 @@ struct Object_3CView
     int16_t& mbAirborne = Field<int16_t>(self, Layouts().Object_3C.mbAirborne);
     char& mbOnSlope = Field<char>(self, Layouts().Object_3C.mbOnSlope);
     int32_t& mSpriteCollideMode = Field<int32_t>(self, Layouts().Object_3C.mSpriteCollideMode);
+};
+
+// PoolBasic<Object_3C, 385>
+struct PoolBasic_Object_3C_385View
+{
+    void* self;
+    explicit PoolBasic_Object_3C_385View(void* p) : self(p)
+    {
+    }
+    PoolBasic_Object_3C_385View* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().PoolBasic_Object_3C_385.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PoolBasic_Object_3C_385Ptr operator&() const
+    {
+        return PoolBasic_Object_3C_385Ptr(self);
+    }
+    Object_3CPtr& mpHead = Field<Object_3CPtr>(self, Layouts().PoolBasic_Object_3C_385.mpHead);
+    ViewArray<Object_3CView, 385> mPool{At(self, Layouts().PoolBasic_Object_3C_385.mPool)};
+    int32_t PortFree(int32_t upTo = 385) const
+    {
+        return Ops().PoolBasic_Object_3C_385.PortFree(PoolBasic_Object_3C_385Ptr(self), upTo);
+    }
+};
+
+// Object_3C_Pool
+struct Object_3C_PoolView : PoolBasic_Object_3C_385View
+{
+    void* self;
+    explicit Object_3C_PoolView(void* p) : PoolBasic_Object_3C_385View(p), self(p)
+    {
+    }
+    Object_3C_PoolView* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().Object_3C_Pool.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Object_3C_PoolPtr operator&() const
+    {
+        return Object_3C_PoolPtr(self);
+    }
 };
 
 // Object_5C
@@ -1541,25 +1985,30 @@ struct Object_5CView
     {
         return Layouts().Object_5C.size;
     }
-    ObjectRef NewPhysicsObj(int32_t object_type, Fix16 xpos, Fix16 ypos, Fix16 zpos, Ang16 rotation) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Object_5CPtr operator&() const
     {
-        return Ops().Object_5C.NewPhysicsObj(Object_5CRef(self), object_type, xpos, ypos, zpos, rotation);
+        return Object_5CPtr(self);
     }
-    ObjectRef NewLight(Fix16 xpos, Fix16 ypos, Fix16 zpos, int32_t argb, Fix16 radius, uint8_t intensity) const
+    ObjectPtr NewPhysicsObj(int32_t object_type, Fix16 xpos, Fix16 ypos, Fix16 zpos, Ang16 rotation) const
     {
-        return Ops().Object_5C.NewLight(Object_5CRef(self), xpos, ypos, zpos, argb, radius, intensity);
+        return Ops().Object_5C.NewPhysicsObj(Object_5CPtr(self), object_type, xpos, ypos, zpos, rotation);
+    }
+    ObjectPtr NewLight(Fix16 xpos, Fix16 ypos, Fix16 zpos, int32_t argb, Fix16 radius, uint8_t intensity) const
+    {
+        return Ops().Object_5C.NewLight(Object_5CPtr(self), xpos, ypos, zpos, argb, radius, intensity);
     }
     uint8_t SetPendingDamageOwner(uint8_t ped_ref_idx) const
     {
-        return Ops().Object_5C.SetPendingDamageOwner(Object_5CRef(self), ped_ref_idx);
+        return Ops().Object_5C.SetPendingDamageOwner(Object_5CPtr(self), ped_ref_idx);
     }
-    ObjectRef NewMovingObj(int32_t object_type, Fix16 xpos, Fix16 ypos, Fix16 zpos, Ang16 move_angle, Ang16 rotation, Fix16 speed, Fix16 friction, Fix16 z_speed) const
+    ObjectPtr NewMovingObj(int32_t object_type, Fix16 xpos, Fix16 ypos, Fix16 zpos, Ang16 move_angle, Ang16 rotation, Fix16 speed, Fix16 friction, Fix16 z_speed) const
     {
-        return Ops().Object_5C.NewMovingObj(Object_5CRef(self), object_type, xpos, ypos, zpos, move_angle, rotation, speed, friction, z_speed);
+        return Ops().Object_5C.NewMovingObj(Object_5CPtr(self), object_type, xpos, ypos, zpos, move_angle, rotation, speed, friction, z_speed);
     }
-    ObjectRef CreateExplosion(Fix16 x, Fix16 y, Fix16 z, Ang16 rot, int32_t kind, int32_t ped_id) const
+    ObjectPtr CreateExplosion(Fix16 x, Fix16 y, Fix16 z, Ang16 rot, int32_t kind, int32_t ped_id) const
     {
-        return Ops().Object_5C.CreateExplosion(Object_5CRef(self), x, y, z, rot, kind, ped_id);
+        return Ops().Object_5C.CreateExplosion(Object_5CPtr(self), x, y, z, rot, kind, ped_id);
     }
 };
 
@@ -1578,7 +2027,63 @@ struct Object_8View
     {
         return Layouts().Object_8.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Object_8Ptr operator&() const
+    {
+        return Object_8Ptr(self);
+    }
+    Object_8Ptr& mpNext = Field<Object_8Ptr>(self, Layouts().Object_8.mpNext);
     int16_t& mTimer = Field<int16_t>(self, Layouts().Object_8.mTimer);
+};
+
+// PoolBasic<Object_8, 1101>
+struct PoolBasic_Object_8_1101View
+{
+    void* self;
+    explicit PoolBasic_Object_8_1101View(void* p) : self(p)
+    {
+    }
+    PoolBasic_Object_8_1101View* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().PoolBasic_Object_8_1101.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PoolBasic_Object_8_1101Ptr operator&() const
+    {
+        return PoolBasic_Object_8_1101Ptr(self);
+    }
+    Object_8Ptr& mpHead = Field<Object_8Ptr>(self, Layouts().PoolBasic_Object_8_1101.mpHead);
+    ViewArray<Object_8View, 1101> mPool{At(self, Layouts().PoolBasic_Object_8_1101.mPool)};
+    int32_t PortFree(int32_t upTo = 1101) const
+    {
+        return Ops().PoolBasic_Object_8_1101.PortFree(PoolBasic_Object_8_1101Ptr(self), upTo);
+    }
+};
+
+// Object_8_Pool
+struct Object_8_PoolView : PoolBasic_Object_8_1101View
+{
+    void* self;
+    explicit Object_8_PoolView(void* p) : PoolBasic_Object_8_1101View(p), self(p)
+    {
+    }
+    Object_8_PoolView* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().Object_8_Pool.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Object_8_PoolPtr operator&() const
+    {
+        return Object_8_PoolPtr(self);
+    }
 };
 
 // ParticleManager
@@ -1596,9 +2101,14 @@ struct ParticleManagerView
     {
         return Layouts().ParticleManager.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    ParticleManagerPtr operator&() const
+    {
+        return ParticleManagerPtr(self);
+    }
     void SpawnBlood(Fix16 xpos, Fix16 ypos, Fix16 zpos) const
     {
-        Ops().ParticleManager.SpawnBlood(ParticleManagerRef(self), xpos, ypos, zpos);
+        Ops().ParticleManager.SpawnBlood(ParticleManagerPtr(self), xpos, ypos, zpos);
     }
 };
 
@@ -1617,9 +2127,14 @@ struct Particle_4CView
     {
         return Layouts().Particle_4C.size;
     }
-    SpriteRef& mpSprite = Field<SpriteRef>(self, Layouts().Particle_4C.mpSprite);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Particle_4CPtr operator&() const
+    {
+        return Particle_4CPtr(self);
+    }
+    SpritePtr& mpSprite = Field<SpritePtr>(self, Layouts().Particle_4C.mpSprite);
     int32_t& mState = Field<int32_t>(self, Layouts().Particle_4C.mState);
-    Particle_4CRef& mpNext = Field<Particle_4CRef>(self, Layouts().Particle_4C.mpNext);
+    Particle_4CPtr& mpNext = Field<Particle_4CPtr>(self, Layouts().Particle_4C.mpNext);
 };
 
 // Ped
@@ -1637,32 +2152,37 @@ struct PedView
     {
         return Layouts().Ped.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PedPtr operator&() const
+    {
+        return PedPtr(self);
+    }
     Ang16& mFacingAngle = Field<Ang16>(self, Layouts().Ped.mFacingAngle);
     Ang16& mAimAngle = Field<Ang16>(self, Layouts().Ped.mAimAngle);
     Ang16& mTargetFacingAngle = Field<Ang16>(self, Layouts().Ped.mTargetFacingAngle);
     Ang16& mFollowCarOffsetAngle = Field<Ang16>(self, Layouts().Ped.mFollowCarOffsetAngle);
     Ang16& mRotation = Field<Ang16>(self, Layouts().Ped.mRotation);
-    CarRef& mStolenCar = Field<CarRef>(self, Layouts().Ped.mStolenCar);
-    PedRef& mAttacker = Field<PedRef>(self, Layouts().Ped.mAttacker);
-    PedRef& mObjectiveTargetPed = Field<PedRef>(self, Layouts().Ped.mObjectiveTargetPed);
-    PedRef& mInternalTargetPed = Field<PedRef>(self, Layouts().Ped.mInternalTargetPed);
-    CarRef& mTargetObjectiveCar = Field<CarRef>(self, Layouts().Ped.mTargetObjectiveCar);
-    CarRef& mTargetToEnter = Field<CarRef>(self, Layouts().Ped.mTargetToEnter);
-    CarRef& mEscapeCar = Field<CarRef>(self, Layouts().Ped.mEscapeCar);
-    PlayerRef& mPlayer = Field<PlayerRef>(self, Layouts().Ped.mPlayer);
-    PedRef& mpNext = Field<PedRef>(self, Layouts().Ped.mpNext);
-    PedGroupRef& mPedGroup = Field<PedGroupRef>(self, Layouts().Ped.mPedGroup);
-    CharRef& mGameObject = Field<CharRef>(self, Layouts().Ped.mGameObject);
-    CarRef& mCar = Field<CarRef>(self, Layouts().Ped.mCar);
-    WeaponRef& mSelectedWeapon = Field<WeaponRef>(self, Layouts().Ped.mSelectedWeapon);
-    WeaponRef& mpWeapon = Field<WeaponRef>(self, Layouts().Ped.mpWeapon);
-    GangRef& mpGang = Field<GangRef>(self, Layouts().Ped.mpGang);
-    PedRef& mCarThief = Field<PedRef>(self, Layouts().Ped.mCarThief);
-    ObjectRef& mpObj2C = Field<ObjectRef>(self, Layouts().Ped.mpObj2C);
-    PedRef& mLastCharPunched = Field<PedRef>(self, Layouts().Ped.mLastCharPunched);
-    PedRef& mHitTargetPed = Field<PedRef>(self, Layouts().Ped.mHitTargetPed);
-    GangRef& mDummyGang = Field<GangRef>(self, Layouts().Ped.mDummyGang);
-    PedRef& mPedKiller = Field<PedRef>(self, Layouts().Ped.mPedKiller);
+    CarPtr& mStolenCar = Field<CarPtr>(self, Layouts().Ped.mStolenCar);
+    PedPtr& mAttacker = Field<PedPtr>(self, Layouts().Ped.mAttacker);
+    PedPtr& mObjectiveTargetPed = Field<PedPtr>(self, Layouts().Ped.mObjectiveTargetPed);
+    PedPtr& mInternalTargetPed = Field<PedPtr>(self, Layouts().Ped.mInternalTargetPed);
+    CarPtr& mTargetObjectiveCar = Field<CarPtr>(self, Layouts().Ped.mTargetObjectiveCar);
+    CarPtr& mTargetToEnter = Field<CarPtr>(self, Layouts().Ped.mTargetToEnter);
+    CarPtr& mEscapeCar = Field<CarPtr>(self, Layouts().Ped.mEscapeCar);
+    PlayerPtr& mPlayer = Field<PlayerPtr>(self, Layouts().Ped.mPlayer);
+    PedPtr& mpNext = Field<PedPtr>(self, Layouts().Ped.mpNext);
+    PedGroupPtr& mPedGroup = Field<PedGroupPtr>(self, Layouts().Ped.mPedGroup);
+    CharPtr& mGameObject = Field<CharPtr>(self, Layouts().Ped.mGameObject);
+    CarPtr& mCar = Field<CarPtr>(self, Layouts().Ped.mCar);
+    WeaponPtr& mSelectedWeapon = Field<WeaponPtr>(self, Layouts().Ped.mSelectedWeapon);
+    WeaponPtr& mpWeapon = Field<WeaponPtr>(self, Layouts().Ped.mpWeapon);
+    GangPtr& mpGang = Field<GangPtr>(self, Layouts().Ped.mpGang);
+    PedPtr& mCarThief = Field<PedPtr>(self, Layouts().Ped.mCarThief);
+    ObjectPtr& mpObj2C = Field<ObjectPtr>(self, Layouts().Ped.mpObj2C);
+    PedPtr& mLastCharPunched = Field<PedPtr>(self, Layouts().Ped.mLastCharPunched);
+    PedPtr& mHitTargetPed = Field<PedPtr>(self, Layouts().Ped.mHitTargetPed);
+    GangPtr& mDummyGang = Field<GangPtr>(self, Layouts().Ped.mDummyGang);
+    PedPtr& mPedKiller = Field<PedPtr>(self, Layouts().Ped.mPedKiller);
     Fix16_Vec& mCam = Field<Fix16_Vec>(self, Layouts().Ped.mCam);
     Fix16& mTargetX = Field<Fix16>(self, Layouts().Ped.mTargetX);
     Fix16& mTargetY = Field<Fix16>(self, Layouts().Ped.mTargetY);
@@ -1729,199 +2249,199 @@ struct PedView
     int32_t& mDeathCause = Field<int32_t>(self, Layouts().Ped.mDeathCause);
     void set_enter_car_as_passenger(int32_t v) const
     {
-        Ops().Ped.set_enter_car_as_passenger(PedRef(self), v);
+        Ops().Ped.set_enter_car_as_passenger(PedPtr(self), v);
     }
     void set_target_car_door(uint8_t v) const
     {
-        Ops().Ped.set_target_car_door(PedRef(self), v);
+        Ops().Ped.set_target_car_door(PedPtr(self), v);
     }
     bool IsLawEnforcement() const
     {
-        return Ops().Ped.IsLawEnforcement(PedRef(self));
+        return Ops().Ped.IsLawEnforcement(PedPtr(self));
     }
-    void SetPlayer(PlayerRef pPlayer, bool bIsAuxPed) const
+    void SetPlayer(PlayerPtr pPlayer, bool bIsAuxPed) const
     {
-        Ops().Ped.SetPlayer(PedRef(self), pPlayer, bIsAuxPed);
+        Ops().Ped.SetPlayer(PedPtr(self), pPlayer, bIsAuxPed);
     }
     void TeleportToCoord(Fix16 xpos, Fix16 ypos) const
     {
-        Ops().Ped.TeleportToCoord(PedRef(self), xpos, ypos);
+        Ops().Ped.TeleportToCoord(PedPtr(self), xpos, ypos);
     }
     void SetOnFire() const
     {
-        Ops().Ped.SetOnFire(PedRef(self));
+        Ops().Ped.SetOnFire(PedPtr(self));
     }
     void PutOutFire() const
     {
-        Ops().Ped.PutOutFire(PedRef(self));
+        Ops().Ped.PutOutFire(PedPtr(self));
     }
     void SetInvisible() const
     {
-        Ops().Ped.SetInvisible(PedRef(self));
+        Ops().Ped.SetInvisible(PedPtr(self));
     }
     void SetVisible() const
     {
-        Ops().Ped.SetVisible(PedRef(self));
+        Ops().Ped.SetVisible(PedPtr(self));
     }
     void SetInvulnerable() const
     {
-        Ops().Ped.SetInvulnerable(PedRef(self));
+        Ops().Ped.SetInvulnerable(PedPtr(self));
     }
     void ClearInvulnerable() const
     {
-        Ops().Ped.ClearInvulnerable(PedRef(self));
+        Ops().Ped.ClearInvulnerable(PedPtr(self));
     }
     void RespawnPed(gmp_map_zone* pZone) const
     {
-        Ops().Ped.RespawnPed(PedRef(self), pZone);
+        Ops().Ped.RespawnPed(PedPtr(self), pZone);
     }
     void ResetForPlayerRespawn() const
     {
-        Ops().Ped.ResetForPlayerRespawn(PedRef(self));
+        Ops().Ped.ResetForPlayerRespawn(PedPtr(self));
     }
     void ChangeNextPedState1(int32_t new_state) const
     {
-        Ops().Ped.ChangeNextPedState1(PedRef(self), new_state);
+        Ops().Ped.ChangeNextPedState1(PedPtr(self), new_state);
     }
     void ChangeNextPedState2(int32_t new_state) const
     {
-        Ops().Ped.ChangeNextPedState2(PedRef(self), new_state);
+        Ops().Ped.ChangeNextPedState2(PedPtr(self), new_state);
     }
     void CancelEnterCarObjective() const
     {
-        Ops().Ped.CancelEnterCarObjective(PedRef(self));
+        Ops().Ped.CancelEnterCarObjective(PedPtr(self));
     }
-    void EnterCarAsPassenger(CarRef pCar) const
+    void EnterCarAsPassenger(CarPtr pCar) const
     {
-        Ops().Ped.EnterCarAsPassenger(PedRef(self), pCar);
+        Ops().Ped.EnterCarAsPassenger(PedPtr(self), pCar);
     }
     bool AllocCharB4(Fix16 xpos, Fix16 ypos, Fix16 zpos) const
     {
-        return Ops().Ped.AllocCharB4(PedRef(self), xpos, ypos, zpos);
+        return Ops().Ped.AllocCharB4(PedPtr(self), xpos, ypos, zpos);
     }
     void Deallocate() const
     {
-        Ops().Ped.Deallocate(PedRef(self));
+        Ops().Ped.Deallocate(PedPtr(self));
     }
     void RemovePedWeapons() const
     {
-        Ops().Ped.RemovePedWeapons(PedRef(self));
+        Ops().Ped.RemovePedWeapons(PedPtr(self));
     }
     void RemoveSecondaryWeapon() const
     {
-        Ops().Ped.RemoveSecondaryWeapon(PedRef(self));
+        Ops().Ped.RemoveSecondaryWeapon(PedPtr(self));
     }
-    void SetObjective(int32_t objective, int16_t objective_timer) const
+    void SetObjective(int32_t objective, int16_t objective_timer = 9999) const
     {
-        Ops().Ped.SetObjective(PedRef(self), objective, objective_timer);
+        Ops().Ped.SetObjective(PedPtr(self), objective, objective_timer);
     }
-    void SetObjective2(int32_t internal_objective, int16_t internal_objective_timer) const
+    void SetObjective2(int32_t internal_objective, int16_t internal_objective_timer = 9999) const
     {
-        Ops().Ped.SetObjective2(PedRef(self), internal_objective, internal_objective_timer);
+        Ops().Ped.SetObjective2(PedPtr(self), internal_objective, internal_objective_timer);
     }
-    SpriteRef GetSprite() const
+    SpritePtr GetSprite() const
     {
-        return Ops().Ped.GetSprite(PedRef(self));
+        return Ops().Ped.GetSprite(PedPtr(self));
     }
     void ForceWeapon(int32_t weapon_kind) const
     {
-        Ops().Ped.ForceWeapon(PedRef(self), weapon_kind);
+        Ops().Ped.ForceWeapon(PedPtr(self), weapon_kind);
     }
     void GiveWeapon(int32_t weapon_kind) const
     {
-        Ops().Ped.GiveWeapon(PedRef(self), weapon_kind);
+        Ops().Ped.GiveWeapon(PedPtr(self), weapon_kind);
     }
     void Kill() const
     {
-        Ops().Ped.Kill(PedRef(self));
+        Ops().Ped.Kill(PedPtr(self));
     }
     void StartPedWalking(Fix16 xpos, Fix16 ypos, Fix16 zpos) const
     {
-        Ops().Ped.StartPedWalking(PedRef(self), xpos, ypos, zpos);
+        Ops().Ped.StartPedWalking(PedPtr(self), xpos, ypos, zpos);
     }
     void SetElectrofingers() const
     {
-        Ops().Ped.SetElectrofingers(PedRef(self));
+        Ops().Ped.SetElectrofingers(PedPtr(self));
     }
     void ClearElectrofingers() const
     {
-        Ops().Ped.ClearElectrofingers(PedRef(self));
+        Ops().Ped.ClearElectrofingers(PedPtr(self));
     }
     bool IsActive() const
     {
-        return Ops().Ped.IsActive(PedRef(self));
+        return Ops().Ped.IsActive(PedPtr(self));
     }
     void reset_ped_group() const
     {
-        Ops().Ped.reset_ped_group(PedRef(self));
+        Ops().Ped.reset_ped_group(PedPtr(self));
     }
-    void SetTargetObjectiveCar(CarRef ptr) const
+    void SetTargetObjectiveCar(CarPtr ptr) const
     {
-        Ops().Ped.SetTargetObjectiveCar(PedRef(self), ptr);
+        Ops().Ped.SetTargetObjectiveCar(PedPtr(self), ptr);
     }
     void SetPedType(int32_t type) const
     {
-        Ops().Ped.SetPedType(PedRef(self), type);
+        Ops().Ped.SetPedType(PedPtr(self), type);
     }
     Fix16 get_cam_x() const
     {
-        return Ops().Ped.get_cam_x(PedRef(self));
+        return Ops().Ped.get_cam_x(PedPtr(self));
     }
     Fix16 get_cam_y() const
     {
-        return Ops().Ped.get_cam_y(PedRef(self));
+        return Ops().Ped.get_cam_y(PedPtr(self));
     }
     Fix16 get_cam_z() const
     {
-        return Ops().Ped.get_cam_z(PedRef(self));
+        return Ops().Ped.get_cam_z(PedPtr(self));
     }
-    CarRef get_car() const
+    CarPtr get_car() const
     {
-        return Ops().Ped.get_car(PedRef(self));
+        return Ops().Ped.get_car(PedPtr(self));
     }
     void SetStateInitPending() const
     {
-        Ops().Ped.SetStateInitPending(PedRef(self));
+        Ops().Ped.SetStateInitPending(PedPtr(self));
     }
     int8_t get_remap() const
     {
-        return Ops().Ped.get_remap(PedRef(self));
+        return Ops().Ped.get_remap(PedPtr(self));
     }
     int32_t TakeVoiceEvent() const
     {
-        return Ops().Ped.TakeVoiceEvent(PedRef(self));
+        return Ops().Ped.TakeVoiceEvent(PedPtr(self));
     }
     void SetVoiceEventIfNotOnFire(int32_t voice_event) const
     {
-        Ops().Ped.SetVoiceEventIfNotOnFire(PedRef(self), voice_event);
+        Ops().Ped.SetVoiceEventIfNotOnFire(PedPtr(self), voice_event);
     }
     void set_health(int16_t health) const
     {
-        Ops().Ped.set_health(PedRef(self), health);
+        Ops().Ped.set_health(PedPtr(self), health);
     }
     void set_occupation(int32_t occupation) const
     {
-        Ops().Ped.set_occupation(PedRef(self), occupation);
+        Ops().Ped.set_occupation(PedPtr(self), occupation);
     }
     void SetRemap(const uint8_t& remap) const
     {
-        Ops().Ped.SetRemap(PedRef(self), remap);
+        Ops().Ped.SetRemap(PedPtr(self), remap);
     }
     void SetRotation(Ang16 rotation) const
     {
-        Ops().Ped.SetRotation(PedRef(self), rotation);
+        Ops().Ped.SetRotation(PedPtr(self), rotation);
     }
     bool IsOnFire() const
     {
-        return Ops().Ped.IsOnFire(PedRef(self));
+        return Ops().Ped.IsOnFire(PedPtr(self));
     }
     int32_t get_objective() const
     {
-        return Ops().Ped.get_objective(PedRef(self));
+        return Ops().Ped.get_objective(PedPtr(self));
     }
     bool isDead() const
     {
-        return Ops().Ped.isDead(PedRef(self));
+        return Ops().Ped.isDead(PedPtr(self));
     }
 };
 
@@ -1940,24 +2460,29 @@ struct PedGroupView
     {
         return Layouts().PedGroup.size;
     }
-    PedRef (&mPedList)[9] = Field<PedRef [9]>(self, Layouts().PedGroup.mPedList);
-    PedRef& mPedLeader = Field<PedRef>(self, Layouts().PedGroup.mPedLeader);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PedGroupPtr operator&() const
+    {
+        return PedGroupPtr(self);
+    }
+    PedPtr (&mPedList)[9] = Field<PedPtr [9]>(self, Layouts().PedGroup.mPedList);
+    PedPtr& mPedLeader = Field<PedPtr>(self, Layouts().PedGroup.mPedLeader);
     uint8_t& mCount34 = Field<uint8_t>(self, Layouts().PedGroup.mCount34);
     char& mCount36 = Field<char>(self, Layouts().PedGroup.mCount36);
     int32_t& mGroupType = Field<int32_t>(self, Layouts().PedGroup.mGroupType);
-    void RemovePed(PedRef pPed) const
+    void RemovePed(PedPtr pPed) const
     {
-        Ops().PedGroup.RemovePed(PedGroupRef(self), pPed);
+        Ops().PedGroup.RemovePed(PedGroupPtr(self), pPed);
     }
-    void add_ped_leader(PedRef pLeader) const
+    void add_ped_leader(PedPtr pLeader) const
     {
-        Ops().PedGroup.add_ped_leader(PedGroupRef(self), pLeader);
+        Ops().PedGroup.add_ped_leader(PedGroupPtr(self), pLeader);
     }
-    void add_ped_to_list(PedRef pPed, uint8_t idx) const
+    void add_ped_to_list(PedPtr pPed, uint8_t idx) const
     {
-        Ops().PedGroup.add_ped_to_list(PedGroupRef(self), pPed, idx);
+        Ops().PedGroup.add_ped_to_list(PedGroupPtr(self), pPed, idx);
     }
-    static PedGroupRef New()
+    static PedGroupPtr New()
     {
         return Ops().PedGroup.New();
     }
@@ -1978,8 +2503,13 @@ struct PedListNodeView
     {
         return Layouts().PedListNode.size;
     }
-    PedRef& mCharPed = Field<PedRef>(self, Layouts().PedListNode.mCharPed);
-    PedListNodeRef& mpNext = Field<PedListNodeRef>(self, Layouts().PedListNode.mpNext);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PedListNodePtr operator&() const
+    {
+        return PedListNodePtr(self);
+    }
+    PedPtr& mCharPed = Field<PedPtr>(self, Layouts().PedListNode.mCharPed);
+    PedListNodePtr& mpNext = Field<PedListNodePtr>(self, Layouts().PedListNode.mpNext);
 };
 
 // PedManager
@@ -1997,18 +2527,23 @@ struct PedManagerView
     {
         return Layouts().PedManager.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PedManagerPtr operator&() const
+    {
+        return PedManagerPtr(self);
+    }
     int16_t& mMaxDummyChars = Field<int16_t>(self, Layouts().PedManager.mMaxDummyChars);
-    PedRef SpawnPedAt(Fix16 xpos, Fix16 ypos, Fix16 zpos, uint8_t remap, Ang16 rotation) const
+    PedPtr SpawnPedAt(Fix16 xpos, Fix16 ypos, Fix16 zpos, uint8_t remap, Ang16 rotation) const
     {
-        return Ops().PedManager.SpawnPedAt(PedManagerRef(self), xpos, ypos, zpos, remap, rotation);
+        return Ops().PedManager.SpawnPedAt(PedManagerPtr(self), xpos, ypos, zpos, remap, rotation);
     }
-    PedRef SpawnDriver(CarRef pCar) const
+    PedPtr SpawnDriver(CarPtr pCar) const
     {
-        return Ops().PedManager.SpawnDriver(PedManagerRef(self), pCar);
+        return Ops().PedManager.SpawnDriver(PedManagerPtr(self), pCar);
     }
-    PedRef PedById(int32_t pedId) const
+    PedPtr PedById(int32_t pedId) const
     {
-        return Ops().PedManager.PedById(PedManagerRef(self), pedId);
+        return Ops().PedManager.PedById(PedManagerPtr(self), pedId);
     }
 };
 
@@ -2027,25 +2562,30 @@ struct Pool_Ped_200View
     {
         return Layouts().Pool_Ped_200.size;
     }
-    PedRef& mpStart = Field<PedRef>(self, Layouts().Pool_Ped_200.mpStart);
-    PedRef& mpPrev = Field<PedRef>(self, Layouts().Pool_Ped_200.mpPrev);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Pool_Ped_200Ptr operator&() const
+    {
+        return Pool_Ped_200Ptr(self);
+    }
+    PedPtr& mpStart = Field<PedPtr>(self, Layouts().Pool_Ped_200.mpStart);
+    PedPtr& mpPrev = Field<PedPtr>(self, Layouts().Pool_Ped_200.mpPrev);
     ViewArray<PedView, 200> mPool{At(self, Layouts().Pool_Ped_200.mPool)};
     int16_t& field_X_count = Field<int16_t>(self, Layouts().Pool_Ped_200.field_X_count);
-    PedRef GetFirstUsed() const
+    PedPtr GetFirstUsed() const
     {
-        return Ops().Pool_Ped_200.GetFirstUsed(Pool_Ped_200Ref(self));
+        return Ops().Pool_Ped_200.GetFirstUsed(Pool_Ped_200Ptr(self));
     }
-    int32_t PortFree(int32_t upTo) const
+    int32_t PortFree(int32_t upTo = 200) const
     {
-        return Ops().Pool_Ped_200.PortFree(Pool_Ped_200Ref(self), upTo);
+        return Ops().Pool_Ped_200.PortFree(Pool_Ped_200Ptr(self), upTo);
     }
-    void DeAllocate(PedRef pItem) const
+    void DeAllocate(PedPtr pItem) const
     {
-        Ops().Pool_Ped_200.DeAllocate(Pool_Ped_200Ref(self), pItem);
+        Ops().Pool_Ped_200.DeAllocate(Pool_Ped_200Ptr(self), pItem);
     }
-    PedRef FindAndDeAllocate(PedRef pToFind) const
+    PedPtr FindAndDeAllocate(PedPtr pToFind) const
     {
-        return Ops().Pool_Ped_200.FindAndDeAllocate(Pool_Ped_200Ref(self), pToFind);
+        return Ops().Pool_Ped_200.FindAndDeAllocate(Pool_Ped_200Ptr(self), pToFind);
     }
 };
 
@@ -2063,6 +2603,11 @@ struct PedPoolView
     static uint32_t Size()
     {
         return Layouts().PedPool.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PedPoolPtr operator&() const
+    {
+        return PedPoolPtr(self);
     }
     Pool_Ped_200View mPool{At(self, Layouts().PedPool.mPool)};
 };
@@ -2082,13 +2627,18 @@ struct PedRefTableView
     {
         return Layouts().PedRefTable.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PedRefTablePtr operator&() const
+    {
+        return PedRefTablePtr(self);
+    }
     uint8_t AllocForPed(int32_t ped_id) const
     {
-        return Ops().PedRefTable.AllocForPed(PedRefTableRef(self), ped_id);
+        return Ops().PedRefTable.AllocForPed(PedRefTablePtr(self), ped_id);
     }
     int32_t GetPedId(uint8_t idx) const
     {
-        return Ops().PedRefTable.GetPedId(PedRefTableRef(self), idx);
+        return Ops().PedRefTable.GetPedId(PedRefTablePtr(self), idx);
     }
 };
 
@@ -2107,10 +2657,19 @@ struct RollingDigitCounterView
     {
         return Layouts().RollingDigitCounter.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    RollingDigitCounterPtr operator&() const
+    {
+        return RollingDigitCounterPtr(self);
+    }
+    enum : uint32_t
+    {
+        kNumDigits = 9, kDigitAfterNine = 58
+    };
     int32_t& mValue = Field<int32_t>(self, Layouts().RollingDigitCounter.mValue);
     void SetValueClamped(int32_t value) const
     {
-        Ops().RollingDigitCounter.SetValueClamped(RollingDigitCounterRef(self), value);
+        Ops().RollingDigitCounter.SetValueClamped(RollingDigitCounterPtr(self), value);
     }
 };
 
@@ -2129,12 +2688,17 @@ struct PlayerScoreTrackerView
     {
         return Layouts().PlayerScoreTracker.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PlayerScoreTrackerPtr operator&() const
+    {
+        return PlayerScoreTrackerPtr(self);
+    }
     RollingDigitCounterView mMoney{At(self, Layouts().PlayerScoreTracker.mMoney)};
     RollingDigitCounterView mMultiplayerFrags{At(self, Layouts().PlayerScoreTracker.mMultiplayerFrags)};
     int16_t& mExecutionCount = Field<int16_t>(self, Layouts().PlayerScoreTracker.mExecutionCount);
     void SetMoney(int32_t money) const
     {
-        Ops().PlayerScoreTracker.SetMoney(PlayerScoreTrackerRef(self), money);
+        Ops().PlayerScoreTracker.SetMoney(PlayerScoreTrackerPtr(self), money);
     }
 };
 
@@ -2152,6 +2716,11 @@ struct PlayerView
     static uint32_t Size()
     {
         return Layouts().Player.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PlayerPtr operator&() const
+    {
+        return PlayerPtr(self);
     }
     bool& mIsUser = Field<bool>(self, Layouts().Player.mIsUser);
     uint32_t& mInputs = Field<uint32_t>(self, Layouts().Player.mInputs);
@@ -2171,8 +2740,8 @@ struct PlayerView
     CameraView mGameCamera{At(self, Layouts().Player.mGameCamera)};
     CameraView mViewCamera{At(self, Layouts().Player.mViewCamera)};
     CameraView mAuxGameCamera{At(self, Layouts().Player.mAuxGameCamera)};
-    PedRef& mPlayerPed = Field<PedRef>(self, Layouts().Player.mPlayerPed);
-    PedRef& mAuxPed = Field<PedRef>(self, Layouts().Player.mAuxPed);
+    PedPtr& mPlayerPed = Field<PedPtr>(self, Layouts().Player.mPlayerPed);
+    PedPtr& mAuxPed = Field<PedPtr>(self, Layouts().Player.mAuxPed);
     bool& mAuxCamActive = Field<bool>(self, Layouts().Player.mAuxCamActive);
     PlayerScoreTrackerView mScores{At(self, Layouts().Player.mScores)};
     bool& mBusted = Field<bool>(self, Layouts().Player.mBusted);
@@ -2180,7 +2749,7 @@ struct PlayerView
     uint16_t& mTrafficSpawnThreshold = Field<uint16_t>(self, Layouts().Player.mTrafficSpawnThreshold);
     RollingDigitCounterView mMultipliers{At(self, Layouts().Player.mMultipliers)};
     uint16_t (&mPowerUpTimers)[17] = Field<uint16_t [17]>(self, Layouts().Player.mPowerUpTimers);
-    WeaponRef (&mWeapons)[28] = Field<WeaponRef [28]>(self, Layouts().Player.mWeapons);
+    WeaponPtr (&mWeapons)[28] = Field<WeaponPtr [28]>(self, Layouts().Player.mWeapons);
     int16_t& mCurrWeaponIdx = Field<int16_t>(self, Layouts().Player.mCurrWeaponIdx);
     int32_t& mHudPaletteType = Field<int32_t>(self, Layouts().Player.mHudPaletteType);
     uint16_t& mHudPalette = Field<uint16_t>(self, Layouts().Player.mHudPalette);
@@ -2190,75 +2759,75 @@ struct PlayerView
     wchar_t (&mPlayerName)[16] = Field<wchar_t [16]>(self, Layouts().Player.mPlayerName);
     void set_in_use(bool in_use) const
     {
-        Ops().Player.set_in_use(PlayerRef(self), in_use);
+        Ops().Player.set_in_use(PlayerPtr(self), in_use);
     }
     void SetDeathType(int32_t death_type) const
     {
-        Ops().Player.SetDeathType(PlayerRef(self), death_type);
+        Ops().Player.SetDeathType(PlayerPtr(self), death_type);
     }
     void ClearKFWeapon() const
     {
-        Ops().Player.ClearKFWeapon(PlayerRef(self));
+        Ops().Player.ClearKFWeapon(PlayerPtr(self));
     }
-    WeaponRef GetCurrPlayerWeapon() const
+    WeaponPtr GetCurrPlayerWeapon() const
     {
-        return Ops().Player.GetCurrPlayerWeapon(PlayerRef(self));
+        return Ops().Player.GetCurrPlayerWeapon(PlayerPtr(self));
     }
     bool AddWeaponWithAmmo(int32_t weapon_kind, uint8_t ammo) const
     {
-        return Ops().Player.AddWeaponWithAmmo(PlayerRef(self), weapon_kind, ammo);
+        return Ops().Player.AddWeaponWithAmmo(PlayerPtr(self), weapon_kind, ammo);
     }
     void ClearCarWeapons() const
     {
-        Ops().Player.ClearCarWeapons(PlayerRef(self));
+        Ops().Player.ClearCarWeapons(PlayerPtr(self));
     }
     void UnloadCarWeapons() const
     {
-        Ops().Player.UnloadCarWeapons(PlayerRef(self));
+        Ops().Player.UnloadCarWeapons(PlayerPtr(self));
     }
     void RemovePlayerWeapons() const
     {
-        Ops().Player.RemovePlayerWeapons(PlayerRef(self));
+        Ops().Player.RemovePlayerWeapons(PlayerPtr(self));
     }
     void ClearPowerUps() const
     {
-        Ops().Player.ClearPowerUps(PlayerRef(self));
+        Ops().Player.ClearPowerUps(PlayerPtr(self));
     }
     void ClearPowerUpsExceptJailCard() const
     {
-        Ops().Player.ClearPowerUpsExceptJailCard(PlayerRef(self));
+        Ops().Player.ClearPowerUpsExceptJailCard(PlayerPtr(self));
     }
     bool CollectPowerUp(int32_t power_up_idx) const
     {
-        return Ops().Player.CollectPowerUp(PlayerRef(self), power_up_idx);
+        return Ops().Player.CollectPowerUp(PlayerPtr(self), power_up_idx);
     }
-    void InitPlayerPed(PedRef pPed) const
+    void InitPlayerPed(PedPtr pPed) const
     {
-        Ops().Player.InitPlayerPed(PlayerRef(self), pPed);
+        Ops().Player.InitPlayerPed(PlayerPtr(self), pPed);
     }
     void SetInputs(uint32_t inputs) const
     {
-        Ops().Player.SetInputs(PlayerRef(self), inputs);
+        Ops().Player.SetInputs(PlayerPtr(self), inputs);
     }
     void Disconnect() const
     {
-        Ops().Player.Disconnect(PlayerRef(self));
+        Ops().Player.Disconnect(PlayerPtr(self));
     }
-    CarRef GetPlayerCar() const
+    CarPtr GetPlayerCar() const
     {
-        return Ops().Player.GetPlayerCar(PlayerRef(self));
+        return Ops().Player.GetPlayerCar(PlayerPtr(self));
     }
     bool IsUser() const
     {
-        return Ops().Player.IsUser(PlayerRef(self));
+        return Ops().Player.IsUser(PlayerPtr(self));
     }
-    bool IsWaitingToRespawn(PedRef pPed) const
+    bool IsWaitingToRespawn(PedPtr pPed) const
     {
-        return Ops().Player.IsWaitingToRespawn(PlayerRef(self), pPed);
+        return Ops().Player.IsWaitingToRespawn(PlayerPtr(self), pPed);
     }
     uint8_t get_idx() const
     {
-        return Ops().Player.get_idx(PlayerRef(self));
+        return Ops().Player.get_idx(PlayerPtr(self));
     }
 };
 
@@ -2277,7 +2846,12 @@ struct PolicePursuitTargetView
     {
         return Layouts().PolicePursuitTarget.size;
     }
-    PedRef& mCriminalPed = Field<PedRef>(self, Layouts().PolicePursuitTarget.mCriminalPed);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PolicePursuitTargetPtr operator&() const
+    {
+        return PolicePursuitTargetPtr(self);
+    }
+    PedPtr& mCriminalPed = Field<PedPtr>(self, Layouts().PolicePursuitTarget.mCriminalPed);
     int32_t& mWantedLevel = Field<int32_t>(self, Layouts().PolicePursuitTarget.mWantedLevel);
     int32_t& mState = Field<int32_t>(self, Layouts().PolicePursuitTarget.mState);
     uint16_t& mTimer = Field<uint16_t>(self, Layouts().PolicePursuitTarget.mTimer);
@@ -2300,12 +2874,101 @@ struct PoliceView
     {
         return Layouts().Police.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PolicePtr operator&() const
+    {
+        return PolicePtr(self);
+    }
     ViewArray<PolicePursuitTargetView, 4> mPursuitTargets{At(self, Layouts().Police.mPursuitTargets)};
     int32_t& mMaxWantedLevel = Field<int32_t>(self, Layouts().Police.mMaxWantedLevel);
     int32_t& mHighestCrewTypeInPursuit = Field<int32_t>(self, Layouts().Police.mHighestCrewTypeInPursuit);
     uint8_t& mMaxWantedStars = Field<uint8_t>(self, Layouts().Police.mMaxWantedStars);
-    PedRef& mLastFiringEmergencyPed = Field<PedRef>(self, Layouts().Police.mLastFiringEmergencyPed);
+    PedPtr& mLastFiringEmergencyPed = Field<PedPtr>(self, Layouts().Police.mLastFiringEmergencyPed);
     bool& mCrewPedOnscreen = Field<bool>(self, Layouts().Police.mCrewPedOnscreen);
+};
+
+// Pool<Object, 3825>
+struct Pool_Object_3825View
+{
+    void* self;
+    explicit Pool_Object_3825View(void* p) : self(p)
+    {
+    }
+    Pool_Object_3825View* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().Pool_Object_3825.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Pool_Object_3825Ptr operator&() const
+    {
+        return Pool_Object_3825Ptr(self);
+    }
+    ObjectPtr& mpStart = Field<ObjectPtr>(self, Layouts().Pool_Object_3825.mpStart);
+    ObjectPtr& mpPrev = Field<ObjectPtr>(self, Layouts().Pool_Object_3825.mpPrev);
+    ViewArray<ObjectView, 3825> mPool{At(self, Layouts().Pool_Object_3825.mPool)};
+    int16_t& field_X_count = Field<int16_t>(self, Layouts().Pool_Object_3825.field_X_count);
+    ObjectPtr GetFirstUsed() const
+    {
+        return Ops().Pool_Object_3825.GetFirstUsed(Pool_Object_3825Ptr(self));
+    }
+    int32_t PortFree(int32_t upTo = 3825) const
+    {
+        return Ops().Pool_Object_3825.PortFree(Pool_Object_3825Ptr(self), upTo);
+    }
+    void DeAllocate(ObjectPtr pItem) const
+    {
+        Ops().Pool_Object_3825.DeAllocate(Pool_Object_3825Ptr(self), pItem);
+    }
+    ObjectPtr FindAndDeAllocate(ObjectPtr pToFind) const
+    {
+        return Ops().Pool_Object_3825.FindAndDeAllocate(Pool_Object_3825Ptr(self), pToFind);
+    }
+};
+
+// Pool<Particle_4C, 500>
+struct Pool_Particle_4C_500View
+{
+    void* self;
+    explicit Pool_Particle_4C_500View(void* p) : self(p)
+    {
+    }
+    Pool_Particle_4C_500View* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().Pool_Particle_4C_500.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Pool_Particle_4C_500Ptr operator&() const
+    {
+        return Pool_Particle_4C_500Ptr(self);
+    }
+    Particle_4CPtr& mpStart = Field<Particle_4CPtr>(self, Layouts().Pool_Particle_4C_500.mpStart);
+    Particle_4CPtr& mpPrev = Field<Particle_4CPtr>(self, Layouts().Pool_Particle_4C_500.mpPrev);
+    ViewArray<Particle_4CView, 500> mPool{At(self, Layouts().Pool_Particle_4C_500.mPool)};
+    int16_t& field_X_count = Field<int16_t>(self, Layouts().Pool_Particle_4C_500.field_X_count);
+    Particle_4CPtr GetFirstUsed() const
+    {
+        return Ops().Pool_Particle_4C_500.GetFirstUsed(Pool_Particle_4C_500Ptr(self));
+    }
+    int32_t PortFree(int32_t upTo = 500) const
+    {
+        return Ops().Pool_Particle_4C_500.PortFree(Pool_Particle_4C_500Ptr(self), upTo);
+    }
+    void DeAllocate(Particle_4CPtr pItem) const
+    {
+        Ops().Pool_Particle_4C_500.DeAllocate(Pool_Particle_4C_500Ptr(self), pItem);
+    }
+    Particle_4CPtr FindAndDeAllocate(Particle_4CPtr pToFind) const
+    {
+        return Ops().Pool_Particle_4C_500.FindAndDeAllocate(Pool_Particle_4C_500Ptr(self), pToFind);
+    }
 };
 
 // ScriptThread
@@ -2323,7 +2986,12 @@ struct ScriptThreadView
     {
         return Layouts().ScriptThread.size;
     }
-    ScriptThreadRef& mpNext = Field<ScriptThreadRef>(self, Layouts().ScriptThread.mpNext);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    ScriptThreadPtr operator&() const
+    {
+        return ScriptThreadPtr(self);
+    }
+    ScriptThreadPtr& mpNext = Field<ScriptThreadPtr>(self, Layouts().ScriptThread.mpNext);
     uint16_t& mNextCmd = Field<uint16_t>(self, Layouts().ScriptThread.mNextCmd);
     char& mStopped = Field<char>(self, Layouts().ScriptThread.mStopped);
     bool& mInLevelStart = Field<bool>(self, Layouts().ScriptThread.mInLevelStart);
@@ -2344,25 +3012,30 @@ struct Pool_ScriptThread_8View
     {
         return Layouts().Pool_ScriptThread_8.size;
     }
-    ScriptThreadRef& mpStart = Field<ScriptThreadRef>(self, Layouts().Pool_ScriptThread_8.mpStart);
-    ScriptThreadRef& mpPrev = Field<ScriptThreadRef>(self, Layouts().Pool_ScriptThread_8.mpPrev);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Pool_ScriptThread_8Ptr operator&() const
+    {
+        return Pool_ScriptThread_8Ptr(self);
+    }
+    ScriptThreadPtr& mpStart = Field<ScriptThreadPtr>(self, Layouts().Pool_ScriptThread_8.mpStart);
+    ScriptThreadPtr& mpPrev = Field<ScriptThreadPtr>(self, Layouts().Pool_ScriptThread_8.mpPrev);
     ViewArray<ScriptThreadView, 8> mPool{At(self, Layouts().Pool_ScriptThread_8.mPool)};
     int16_t& field_X_count = Field<int16_t>(self, Layouts().Pool_ScriptThread_8.field_X_count);
-    ScriptThreadRef GetFirstUsed() const
+    ScriptThreadPtr GetFirstUsed() const
     {
-        return Ops().Pool_ScriptThread_8.GetFirstUsed(Pool_ScriptThread_8Ref(self));
+        return Ops().Pool_ScriptThread_8.GetFirstUsed(Pool_ScriptThread_8Ptr(self));
     }
-    int32_t PortFree(int32_t upTo) const
+    int32_t PortFree(int32_t upTo = 8) const
     {
-        return Ops().Pool_ScriptThread_8.PortFree(Pool_ScriptThread_8Ref(self), upTo);
+        return Ops().Pool_ScriptThread_8.PortFree(Pool_ScriptThread_8Ptr(self), upTo);
     }
-    void DeAllocate(ScriptThreadRef pItem) const
+    void DeAllocate(ScriptThreadPtr pItem) const
     {
-        Ops().Pool_ScriptThread_8.DeAllocate(Pool_ScriptThread_8Ref(self), pItem);
+        Ops().Pool_ScriptThread_8.DeAllocate(Pool_ScriptThread_8Ptr(self), pItem);
     }
-    ScriptThreadRef FindAndDeAllocate(ScriptThreadRef pToFind) const
+    ScriptThreadPtr FindAndDeAllocate(ScriptThreadPtr pToFind) const
     {
-        return Ops().Pool_ScriptThread_8.FindAndDeAllocate(Pool_ScriptThread_8Ref(self), pToFind);
+        return Ops().Pool_ScriptThread_8.FindAndDeAllocate(Pool_ScriptThread_8Ptr(self), pToFind);
     }
 };
 
@@ -2381,20 +3054,25 @@ struct WeaponView
     {
         return Layouts().Weapon.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    WeaponPtr operator&() const
+    {
+        return WeaponPtr(self);
+    }
     uint16_t& mAmmo = Field<uint16_t>(self, Layouts().Weapon.mAmmo);
     uint8_t& mReloadTimer = Field<uint8_t>(self, Layouts().Weapon.mReloadTimer);
-    CarRef& mCar = Field<CarRef>(self, Layouts().Weapon.mCar);
-    WeaponRef& mpNext = Field<WeaponRef>(self, Layouts().Weapon.mpNext);
+    CarPtr& mCar = Field<CarPtr>(self, Layouts().Weapon.mCar);
+    WeaponPtr& mpNext = Field<WeaponPtr>(self, Layouts().Weapon.mpNext);
     int32_t& mWeaponType = Field<int32_t>(self, Layouts().Weapon.mWeaponType);
-    PedRef& mpPed = Field<PedRef>(self, Layouts().Weapon.mpPed);
+    PedPtr& mpPed = Field<PedPtr>(self, Layouts().Weapon.mpPed);
     bool& mShotFired = Field<bool>(self, Layouts().Weapon.mShotFired);
-    void set_pPed(PedRef v) const
+    void set_pPed(PedPtr v) const
     {
-        Ops().Weapon.set_pPed(WeaponRef(self), v);
+        Ops().Weapon.set_pPed(WeaponPtr(self), v);
     }
     bool TakeShotFired() const
     {
-        return Ops().Weapon.TakeShotFired(WeaponRef(self));
+        return Ops().Weapon.TakeShotFired(WeaponPtr(self));
     }
 };
 
@@ -2413,25 +3091,30 @@ struct Pool_Weapon_255View
     {
         return Layouts().Pool_Weapon_255.size;
     }
-    WeaponRef& mpStart = Field<WeaponRef>(self, Layouts().Pool_Weapon_255.mpStart);
-    WeaponRef& mpPrev = Field<WeaponRef>(self, Layouts().Pool_Weapon_255.mpPrev);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    Pool_Weapon_255Ptr operator&() const
+    {
+        return Pool_Weapon_255Ptr(self);
+    }
+    WeaponPtr& mpStart = Field<WeaponPtr>(self, Layouts().Pool_Weapon_255.mpStart);
+    WeaponPtr& mpPrev = Field<WeaponPtr>(self, Layouts().Pool_Weapon_255.mpPrev);
     ViewArray<WeaponView, 255> mPool{At(self, Layouts().Pool_Weapon_255.mPool)};
     int16_t& field_X_count = Field<int16_t>(self, Layouts().Pool_Weapon_255.field_X_count);
-    WeaponRef GetFirstUsed() const
+    WeaponPtr GetFirstUsed() const
     {
-        return Ops().Pool_Weapon_255.GetFirstUsed(Pool_Weapon_255Ref(self));
+        return Ops().Pool_Weapon_255.GetFirstUsed(Pool_Weapon_255Ptr(self));
     }
-    int32_t PortFree(int32_t upTo) const
+    int32_t PortFree(int32_t upTo = 255) const
     {
-        return Ops().Pool_Weapon_255.PortFree(Pool_Weapon_255Ref(self), upTo);
+        return Ops().Pool_Weapon_255.PortFree(Pool_Weapon_255Ptr(self), upTo);
     }
-    void DeAllocate(WeaponRef pItem) const
+    void DeAllocate(WeaponPtr pItem) const
     {
-        Ops().Pool_Weapon_255.DeAllocate(Pool_Weapon_255Ref(self), pItem);
+        Ops().Pool_Weapon_255.DeAllocate(Pool_Weapon_255Ptr(self), pItem);
     }
-    WeaponRef FindAndDeAllocate(WeaponRef pToFind) const
+    WeaponPtr FindAndDeAllocate(WeaponPtr pToFind) const
     {
-        return Ops().Pool_Weapon_255.FindAndDeAllocate(Pool_Weapon_255Ref(self), pToFind);
+        return Ops().Pool_Weapon_255.FindAndDeAllocate(Pool_Weapon_255Ptr(self), pToFind);
     }
 };
 
@@ -2450,8 +3133,13 @@ struct SpriteView
     {
         return Layouts().Sprite.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    SpritePtr operator&() const
+    {
+        return SpritePtr(self);
+    }
     Ang16& mRotation = Field<Ang16>(self, Layouts().Sprite.mRotation);
-    SpriteShapeRef& mpVisualShape = Field<SpriteShapeRef>(self, Layouts().Sprite.mpVisualShape);
+    SpriteShapePtr& mpVisualShape = Field<SpriteShapePtr>(self, Layouts().Sprite.mpVisualShape);
     Fix16_Point_POD& mXy = Field<Fix16_Point_POD>(self, Layouts().Sprite.mXy);
     Fix16& mZpos = Field<Fix16>(self, Layouts().Sprite.mZpos);
     int16_t& mInstanceId = Field<int16_t>(self, Layouts().Sprite.mInstanceId);
@@ -2459,61 +3147,66 @@ struct SpriteView
     int32_t& mDrawLayer = Field<int32_t>(self, Layouts().Sprite.mDrawLayer);
     int32_t& mSpriteTypeEnum = Field<int32_t>(self, Layouts().Sprite.mSpriteTypeEnum);
     int32_t& mPaletteType = Field<int32_t>(self, Layouts().Sprite.mPaletteType);
+    CarPtr& mCarBcPtr = Field<CarPtr>(self, Layouts().Sprite.mCarBcPtr);
+    CharPtr& mCharB4Ptr = Field<CharPtr>(self, Layouts().Sprite.mCharB4Ptr);
+    ObjectPtr& mObject2CPtr = Field<ObjectPtr>(self, Layouts().Sprite.mObject2CPtr);
+    SpritePtr& mpNext = Field<SpritePtr>(self, Layouts().Sprite.mpNext);
+    SpriteShapePtr& mpCollisionShape = Field<SpriteShapePtr>(self, Layouts().Sprite.mpCollisionShape);
     int16_t get_remap() const
     {
-        return Ops().Sprite.get_remap(SpriteRef(self));
+        return Ops().Sprite.get_remap(SpritePtr(self));
     }
     void SetRemap(int16_t remap) const
     {
-        Ops().Sprite.SetRemap(SpriteRef(self), remap);
+        Ops().Sprite.SetRemap(SpritePtr(self), remap);
     }
     void ResolveCollisionWithCarPedOrObject() const
     {
-        Ops().Sprite.ResolveCollisionWithCarPedOrObject(SpriteRef(self));
+        Ops().Sprite.ResolveCollisionWithCarPedOrObject(SpritePtr(self));
     }
-    void AttachSprite(SpriteRef pSprite, Fix16 x, Fix16 y, Ang16 ang) const
+    void AttachSprite(SpritePtr pSprite, Fix16 x, Fix16 y, Ang16 ang) const
     {
-        Ops().Sprite.AttachSprite(SpriteRef(self), pSprite, x, y, ang);
+        Ops().Sprite.AttachSprite(SpritePtr(self), pSprite, x, y, ang);
     }
     void SetPaletteSprites() const
     {
-        Ops().Sprite.SetPaletteSprites(SpriteRef(self));
+        Ops().Sprite.SetPaletteSprites(SpritePtr(self));
     }
     int32_t GetType() const
     {
-        return Ops().Sprite.GetType(SpriteRef(self));
+        return Ops().Sprite.GetType(SpritePtr(self));
     }
-    CarRef AsCar() const
+    CarPtr AsCar() const
     {
-        return Ops().Sprite.AsCar(SpriteRef(self));
+        return Ops().Sprite.AsCar(SpritePtr(self));
     }
-    CharRef AsCharB4() const
+    CharPtr AsCharB4() const
     {
-        return Ops().Sprite.AsCharB4(SpriteRef(self));
+        return Ops().Sprite.AsCharB4(SpritePtr(self));
     }
     bool IsObject2CType() const
     {
-        return Ops().Sprite.IsObject2CType(SpriteRef(self));
+        return Ops().Sprite.IsObject2CType(SpritePtr(self));
     }
-    ObjectRef AsObject2C() const
+    ObjectPtr AsObject2C() const
     {
-        return Ops().Sprite.AsObject2C(SpriteRef(self));
+        return Ops().Sprite.AsObject2C(SpritePtr(self));
     }
     void set_ang_lazy(Ang16 ang) const
     {
-        Ops().Sprite.set_ang_lazy(SpriteRef(self), ang);
+        Ops().Sprite.set_ang_lazy(SpritePtr(self), ang);
     }
     void set_xyz_lazy(Fix16 xpos, Fix16 ypos, Fix16 zpos) const
     {
-        Ops().Sprite.set_xyz_lazy(SpriteRef(self), xpos, ypos, zpos);
+        Ops().Sprite.set_xyz_lazy(SpritePtr(self), xpos, ypos, zpos);
     }
     void set_z_lazy(Fix16 zpos) const
     {
-        Ops().Sprite.set_z_lazy(SpriteRef(self), zpos);
+        Ops().Sprite.set_z_lazy(SpritePtr(self), zpos);
     }
     void SetDrawLayer(int32_t new_layer) const
     {
-        Ops().Sprite.SetDrawLayer(SpriteRef(self), new_layer);
+        Ops().Sprite.SetDrawLayer(SpritePtr(self), new_layer);
     }
 };
 
@@ -2532,11 +3225,16 @@ struct PoolBasic_Sprite_5031View
     {
         return Layouts().PoolBasic_Sprite_5031.size;
     }
-    SpriteRef& mpHead = Field<SpriteRef>(self, Layouts().PoolBasic_Sprite_5031.mpHead);
-    ViewArray<SpriteView, 5031> mPool{At(self, Layouts().PoolBasic_Sprite_5031.mPool)};
-    int32_t PortFree(int32_t upTo) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PoolBasic_Sprite_5031Ptr operator&() const
     {
-        return Ops().PoolBasic_Sprite_5031.PortFree(PoolBasic_Sprite_5031Ref(self), upTo);
+        return PoolBasic_Sprite_5031Ptr(self);
+    }
+    SpritePtr& mpHead = Field<SpritePtr>(self, Layouts().PoolBasic_Sprite_5031.mpHead);
+    ViewArray<SpriteView, 5031> mPool{At(self, Layouts().PoolBasic_Sprite_5031.mPool)};
+    int32_t PortFree(int32_t upTo = 5031) const
+    {
+        return Ops().PoolBasic_Sprite_5031.PortFree(PoolBasic_Sprite_5031Ptr(self), upTo);
     }
 };
 
@@ -2555,6 +3253,12 @@ struct SpriteShapeView
     {
         return Layouts().SpriteShape.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    SpriteShapePtr operator&() const
+    {
+        return SpriteShapePtr(self);
+    }
+    SpriteShapePtr& mpNext = Field<SpriteShapePtr>(self, Layouts().SpriteShape.mpNext);
 };
 
 // PoolBasic<SpriteShape, 5031>
@@ -2572,11 +3276,16 @@ struct PoolBasic_SpriteShape_5031View
     {
         return Layouts().PoolBasic_SpriteShape_5031.size;
     }
-    SpriteShapeRef& mpHead = Field<SpriteShapeRef>(self, Layouts().PoolBasic_SpriteShape_5031.mpHead);
-    ViewArray<SpriteShapeView, 5031> mPool{At(self, Layouts().PoolBasic_SpriteShape_5031.mPool)};
-    int32_t PortFree(int32_t upTo) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PoolBasic_SpriteShape_5031Ptr operator&() const
     {
-        return Ops().PoolBasic_SpriteShape_5031.PortFree(PoolBasic_SpriteShape_5031Ref(self), upTo);
+        return PoolBasic_SpriteShape_5031Ptr(self);
+    }
+    SpriteShapePtr& mpHead = Field<SpriteShapePtr>(self, Layouts().PoolBasic_SpriteShape_5031.mpHead);
+    ViewArray<SpriteShapeView, 5031> mPool{At(self, Layouts().PoolBasic_SpriteShape_5031.mPool)};
+    int32_t PortFree(int32_t upTo = 5031) const
+    {
+        return Ops().PoolBasic_SpriteShape_5031.PortFree(PoolBasic_SpriteShape_5031Ptr(self), upTo);
     }
 };
 
@@ -2595,8 +3304,14 @@ struct TrailerView
     {
         return Layouts().Trailer.size;
     }
-    CarRef& mTruckCab = Field<CarRef>(self, Layouts().Trailer.mTruckCab);
-    CarRef& mTrailerCar = Field<CarRef>(self, Layouts().Trailer.mTrailerCar);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    TrailerPtr operator&() const
+    {
+        return TrailerPtr(self);
+    }
+    TrailerPtr& mpNext = Field<TrailerPtr>(self, Layouts().Trailer.mpNext);
+    CarPtr& mTruckCab = Field<CarPtr>(self, Layouts().Trailer.mTruckCab);
+    CarPtr& mTrailerCar = Field<CarPtr>(self, Layouts().Trailer.mTrailerCar);
 };
 
 // PoolBasic<Trailer, 10>
@@ -2614,11 +3329,16 @@ struct PoolBasic_Trailer_10View
     {
         return Layouts().PoolBasic_Trailer_10.size;
     }
-    TrailerRef& mpHead = Field<TrailerRef>(self, Layouts().PoolBasic_Trailer_10.mpHead);
-    ViewArray<TrailerView, 10> mPool{At(self, Layouts().PoolBasic_Trailer_10.mPool)};
-    int32_t PortFree(int32_t upTo) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PoolBasic_Trailer_10Ptr operator&() const
     {
-        return Ops().PoolBasic_Trailer_10.PortFree(PoolBasic_Trailer_10Ref(self), upTo);
+        return PoolBasic_Trailer_10Ptr(self);
+    }
+    TrailerPtr& mpHead = Field<TrailerPtr>(self, Layouts().PoolBasic_Trailer_10.mpHead);
+    ViewArray<TrailerView, 10> mPool{At(self, Layouts().PoolBasic_Trailer_10.mPool)};
+    int32_t PortFree(int32_t upTo = 10) const
+    {
+        return Ops().PoolBasic_Trailer_10.PortFree(PoolBasic_Trailer_10Ptr(self), upTo);
     }
 };
 
@@ -2637,9 +3357,14 @@ struct TrainStationView
     {
         return Layouts().TrainStation.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    TrainStationPtr operator&() const
+    {
+        return TrainStationPtr(self);
+    }
     int32_t& mStationType = Field<int32_t>(self, Layouts().TrainStation.mStationType);
     gmp_map_zone*& mpZone = Field<gmp_map_zone*>(self, Layouts().TrainStation.mpZone);
-    TrainRef& mpStoppedTrain = Field<TrainRef>(self, Layouts().TrainStation.mpStoppedTrain);
+    TrainPtr& mpStoppedTrain = Field<TrainPtr>(self, Layouts().TrainStation.mpStoppedTrain);
     int32_t& mPlatformState = Field<int32_t>(self, Layouts().TrainStation.mPlatformState);
 };
 
@@ -2658,25 +3383,30 @@ struct TrainView
     {
         return Layouts().Train.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    TrainPtr operator&() const
+    {
+        return TrainPtr(self);
+    }
     bool& mIsHijacked = Field<bool>(self, Layouts().Train.mIsHijacked);
     bool& mPassengersFleeing = Field<bool>(self, Layouts().Train.mPassengersFleeing);
     int16_t& mWaitTimer = Field<int16_t>(self, Layouts().Train.mWaitTimer);
     int32_t& mAllocState = Field<int32_t>(self, Layouts().Train.mAllocState);
-    CarRef (&mCarriages)[11] = Field<CarRef [11]>(self, Layouts().Train.mCarriages);
+    CarPtr (&mCarriages)[11] = Field<CarPtr [11]>(self, Layouts().Train.mCarriages);
     char (&mExplosionTimers)[11] = Field<char [11]>(self, Layouts().Train.mExplosionTimers);
     uint8_t& mWagonCount = Field<uint8_t>(self, Layouts().Train.mWagonCount);
     int32_t& mStopPhase = Field<int32_t>(self, Layouts().Train.mStopPhase);
-    TrainStationRef& mStation = Field<TrainStationRef>(self, Layouts().Train.mStation);
+    TrainStationPtr& mStation = Field<TrainStationPtr>(self, Layouts().Train.mStation);
     int32_t& mState = Field<int32_t>(self, Layouts().Train.mState);
     char& mPassengerTimer = Field<char>(self, Layouts().Train.mPassengerTimer);
     char& mPassengerCount = Field<char>(self, Layouts().Train.mPassengerCount);
     void ReassignTrainHead() const
     {
-        Ops().Train.ReassignTrainHead(TrainRef(self));
+        Ops().Train.ReassignTrainHead(TrainPtr(self));
     }
     void DecrementState() const
     {
-        Ops().Train.DecrementState(TrainRef(self));
+        Ops().Train.DecrementState(TrainPtr(self));
     }
 };
 
@@ -2695,15 +3425,20 @@ struct PublicTransportView
     {
         return Layouts().PublicTransport.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    PublicTransportPtr operator&() const
+    {
+        return PublicTransportPtr(self);
+    }
     ViewArray<TrainStationView, 100> mStations{At(self, Layouts().PublicTransport.mStations)};
     ViewArray<TrainView, 10> mTrainArray{At(self, Layouts().PublicTransport.mTrainArray)};
-    bool GetTrainSpeed(CarRef pToFind, Fix16* pOutSpeed) const
+    bool GetTrainSpeed(CarPtr pToFind, Fix16* pOutSpeed) const
     {
-        return Ops().PublicTransport.GetTrainSpeed(PublicTransportRef(self), pToFind, pOutSpeed);
+        return Ops().PublicTransport.GetTrainSpeed(PublicTransportPtr(self), pToFind, pOutSpeed);
     }
-    TrainRef GetTrainFromCarExcludingLeadCar(CarRef pToFind) const
+    TrainPtr GetTrainFromCarExcludingLeadCar(CarPtr pToFind) const
     {
-        return Ops().PublicTransport.GetTrainFromCarExcludingLeadCar(PublicTransportRef(self), pToFind);
+        return Ops().PublicTransport.GetTrainFromCarExcludingLeadCar(PublicTransportPtr(self), pToFind);
     }
 };
 
@@ -2722,6 +3457,11 @@ struct STextureView
     {
         return Layouts().STexture.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    STexturePtr operator&() const
+    {
+        return STexturePtr(self);
+    }
 };
 
 // ScriptManager
@@ -2739,9 +3479,14 @@ struct ScriptManagerView
     {
         return Layouts().ScriptManager.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    ScriptManagerPtr operator&() const
+    {
+        return ScriptManagerPtr(self);
+    }
     SCR_CMD_HEADER* GetBasePointer(uint16_t idx) const
     {
-        return Ops().ScriptManager.GetBasePointer(ScriptManagerRef(self), idx);
+        return Ops().ScriptManager.GetBasePointer(ScriptManagerPtr(self), idx);
     }
 };
 
@@ -2760,7 +3505,34 @@ struct ScriptThreadPoolView
     {
         return Layouts().ScriptThreadPool.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    ScriptThreadPoolPtr operator&() const
+    {
+        return ScriptThreadPoolPtr(self);
+    }
     Pool_ScriptThread_8View mPool{At(self, Layouts().ScriptThreadPool.mPool)};
+};
+
+// SoundPosEntry
+struct SoundPosEntryView
+{
+    void* self;
+    explicit SoundPosEntryView(void* p) : self(p)
+    {
+    }
+    SoundPosEntryView* operator->()
+    {
+        return this;
+    }
+    static uint32_t Size()
+    {
+        return Layouts().SoundPosEntry.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    SoundPosEntryPtr operator&() const
+    {
+        return SoundPosEntryPtr(self);
+    }
 };
 
 // SpriteGrid
@@ -2778,25 +3550,30 @@ struct SpriteGridView
     {
         return Layouts().SpriteGrid.size;
     }
-    GridSpriteLinkRef GetCollideListAt(int32_t x_find, int32_t y_pos) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    SpriteGridPtr operator&() const
     {
-        return Ops().SpriteGrid.GetCollideListAt(SpriteGridRef(self), x_find, y_pos);
+        return SpriteGridPtr(self);
     }
-    void AddToSingleBucket(SpriteRef pSprite) const
+    GridSpriteLinkPtr GetCollideListAt(int32_t x_find, int32_t y_pos) const
     {
-        Ops().SpriteGrid.AddToSingleBucket(SpriteGridRef(self), pSprite);
+        return Ops().SpriteGrid.GetCollideListAt(SpriteGridPtr(self), x_find, y_pos);
     }
-    void Remove(SpriteRef pSprite) const
+    void AddToSingleBucket(SpritePtr pSprite) const
     {
-        Ops().SpriteGrid.Remove(SpriteGridRef(self), pSprite);
+        Ops().SpriteGrid.AddToSingleBucket(SpriteGridPtr(self), pSprite);
     }
-    void AddToRegionBuckets(SpriteRef pSprite) const
+    void Remove(SpritePtr pSprite) const
     {
-        Ops().SpriteGrid.AddToRegionBuckets(SpriteGridRef(self), pSprite);
+        Ops().SpriteGrid.Remove(SpriteGridPtr(self), pSprite);
     }
-    void RemoveFromRegionBuckets(SpriteRef pSprite) const
+    void AddToRegionBuckets(SpritePtr pSprite) const
     {
-        Ops().SpriteGrid.RemoveFromRegionBuckets(SpriteGridRef(self), pSprite);
+        Ops().SpriteGrid.AddToRegionBuckets(SpriteGridPtr(self), pSprite);
+    }
+    void RemoveFromRegionBuckets(SpritePtr pSprite) const
+    {
+        Ops().SpriteGrid.RemoveFromRegionBuckets(SpriteGridPtr(self), pSprite);
     }
 };
 
@@ -2814,6 +3591,11 @@ struct SpritePoolView
     static uint32_t Size()
     {
         return Layouts().SpritePool.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    SpritePoolPtr operator&() const
+    {
+        return SpritePoolPtr(self);
     }
     PoolBasic_Sprite_5031View mPool{At(self, Layouts().SpritePool.mPool)};
 };
@@ -2833,10 +3615,15 @@ struct SpriteShapePoolView
     {
         return Layouts().SpriteShapePool.size;
     }
-    PoolBasic_SpriteShape_5031View mPool{At(self, Layouts().SpriteShapePool.mPool)};
-    void Remove(SpriteShapeRef pToRemove) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    SpriteShapePoolPtr operator&() const
     {
-        Ops().SpriteShapePool.Remove(SpriteShapePoolRef(self), pToRemove);
+        return SpriteShapePoolPtr(self);
+    }
+    PoolBasic_SpriteShape_5031View mPool{At(self, Layouts().SpriteShapePool.mPool)};
+    void Remove(SpriteShapePtr pToRemove) const
+    {
+        Ops().SpriteShapePool.Remove(SpriteShapePoolPtr(self), pToRemove);
     }
 };
 
@@ -2855,24 +3642,29 @@ struct TagGameView
     {
         return Layouts().TagGame.size;
     }
-    PlayerRef& mFugitive = Field<PlayerRef>(self, Layouts().TagGame.mFugitive);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    TagGamePtr operator&() const
+    {
+        return TagGamePtr(self);
+    }
+    PlayerPtr& mFugitive = Field<PlayerPtr>(self, Layouts().TagGame.mFugitive);
     int32_t (&mItTimeSecs)[10] = Field<int32_t [10]>(self, Layouts().TagGame.mItTimeSecs);
     int32_t& mTickTimer = Field<int32_t>(self, Layouts().TagGame.mTickTimer);
-    void SetNewFugitive(PlayerRef pNewFugitive) const
+    void SetNewFugitive(PlayerPtr pNewFugitive) const
     {
-        Ops().TagGame.SetNewFugitive(TagGameRef(self), pNewFugitive);
+        Ops().TagGame.SetNewFugitive(TagGamePtr(self), pNewFugitive);
     }
     void ExecuteGamemodeTick() const
     {
-        Ops().TagGame.ExecuteGamemodeTick(TagGameRef(self));
+        Ops().TagGame.ExecuteGamemodeTick(TagGamePtr(self));
     }
-    void UpdateFugitive(PlayerRef pFormerPlayerFugitive, PlayerRef pPlayer_killer) const
+    void UpdateFugitive(PlayerPtr pFormerPlayerFugitive, PlayerPtr pPlayer_killer) const
     {
-        Ops().TagGame.UpdateFugitive(TagGameRef(self), pFormerPlayerFugitive, pPlayer_killer);
+        Ops().TagGame.UpdateFugitive(TagGamePtr(self), pFormerPlayerFugitive, pPlayer_killer);
     }
     bool IsTagGame() const
     {
-        return Ops().TagGame.IsTagGame(TagGameRef(self));
+        return Ops().TagGame.IsTagGame(TagGamePtr(self));
     }
 };
 
@@ -2891,9 +3683,14 @@ struct TextTableView
     {
         return Layouts().TextTable.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    TextTablePtr operator&() const
+    {
+        return TextTablePtr(self);
+    }
     wchar_t* Find(const char* pIdStr) const
     {
-        return Ops().TextTable.Find(TextTableRef(self), pIdStr);
+        return Ops().TextTable.Find(TextTablePtr(self), pIdStr);
     }
 };
 
@@ -2912,9 +3709,14 @@ struct TrafficLightView
     {
         return Layouts().TrafficLight.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    TrafficLightPtr operator&() const
+    {
+        return TrafficLightPtr(self);
+    }
     void UpdateLightsFromPhase(uint8_t phase) const
     {
-        Ops().TrafficLight.UpdateLightsFromPhase(TrafficLightRef(self), phase);
+        Ops().TrafficLight.UpdateLightsFromPhase(TrafficLightPtr(self), phase);
     }
 };
 
@@ -2933,7 +3735,12 @@ struct TrafficLightsView
     {
         return Layouts().TrafficLights.size;
     }
-    TrafficLightRef (&mTrafficLights)[100] = Field<TrafficLightRef [100]>(self, Layouts().TrafficLights.mTrafficLights);
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    TrafficLightsPtr operator&() const
+    {
+        return TrafficLightsPtr(self);
+    }
+    TrafficLightPtr (&mTrafficLights)[100] = Field<TrafficLightPtr [100]>(self, Layouts().TrafficLights.mTrafficLights);
     uint16_t& mArrayUsedCount = Field<uint16_t>(self, Layouts().TrafficLights.mArrayUsedCount);
     uint8_t& mPhase = Field<uint8_t>(self, Layouts().TrafficLights.mPhase);
     uint8_t& mTimer = Field<uint8_t>(self, Layouts().TrafficLights.mTimer);
@@ -2954,6 +3761,11 @@ struct TrailerPoolView
     {
         return Layouts().TrailerPool.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    TrailerPoolPtr operator&() const
+    {
+        return TrailerPoolPtr(self);
+    }
     PoolBasic_Trailer_10View mPool{At(self, Layouts().TrailerPool.mPool)};
 };
 
@@ -2972,13 +3784,18 @@ struct WeaponManagerView
     {
         return Layouts().WeaponManager.size;
     }
-    WeaponRef find(CarRef pCar, int32_t weapon_kind) const
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    WeaponManagerPtr operator&() const
     {
-        return Ops().WeaponManager.find(WeaponManagerRef(self), pCar, weapon_kind);
+        return WeaponManagerPtr(self);
     }
-    bool add_car_weapon(int32_t weapon_kind, uint8_t ammo, CarRef pCar) const
+    WeaponPtr find(CarPtr pCar, int32_t weapon_kind) const
     {
-        return Ops().WeaponManager.add_car_weapon(WeaponManagerRef(self), weapon_kind, ammo, pCar);
+        return Ops().WeaponManager.find(WeaponManagerPtr(self), pCar, weapon_kind);
+    }
+    bool add_car_weapon(int32_t weapon_kind, uint8_t ammo, CarPtr pCar) const
+    {
+        return Ops().WeaponManager.add_car_weapon(WeaponManagerPtr(self), weapon_kind, ammo, pCar);
     }
 };
 
@@ -2996,6 +3813,11 @@ struct WeaponPoolView
     static uint32_t Size()
     {
         return Layouts().WeaponPool.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    WeaponPoolPtr operator&() const
+    {
+        return WeaponPoolPtr(self);
     }
     Pool_Weapon_255View mPool{At(self, Layouts().WeaponPool.mPool)};
 };
@@ -3015,13 +3837,18 @@ struct cSampleManagerView
     {
         return Layouts().cSampleManager.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    cSampleManagerPtr operator&() const
+    {
+        return cSampleManagerPtr(self);
+    }
     int32_t GetSampleLength(int32_t sample_idx) const
     {
-        return Ops().cSampleManager.GetSampleLength(cSampleManagerRef(self), sample_idx);
+        return Ops().cSampleManager.GetSampleLength(cSampleManagerPtr(self), sample_idx);
     }
     bool PortBankLoaded() const
     {
-        return Ops().cSampleManager.PortBankLoaded(cSampleManagerRef(self));
+        return Ops().cSampleManager.PortBankLoaded(cSampleManagerPtr(self));
     }
 };
 
@@ -3039,6 +3866,11 @@ struct gmp_zone_listView
     static uint32_t Size()
     {
         return Layouts().gmp_zone_list.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    gmp_zone_listPtr operator&() const
+    {
+        return gmp_zone_listPtr(self);
     }
     uint16_t& mNumZones = Field<uint16_t>(self, Layouts().gmp_zone_list.mNumZones);
 };
@@ -3058,25 +3890,30 @@ struct gtx_0x106CView
     {
         return Layouts().gtx_0x106C.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    gtx_0x106CPtr operator&() const
+    {
+        return gtx_0x106CPtr(self);
+    }
     bool IsRemappedWaterTile(uint16_t spec_idx) const
     {
-        return Ops().gtx_0x106C.IsRemappedWaterTile(gtx_0x106CRef(self), spec_idx);
+        return Ops().gtx_0x106C.IsRemappedWaterTile(gtx_0x106CPtr(self), spec_idx);
     }
     car_info* get_car_info_5AA3B0(uint8_t idx) const
     {
-        return Ops().gtx_0x106C.get_car_info_5AA3B0(gtx_0x106CRef(self), idx);
+        return Ops().gtx_0x106C.get_car_info_5AA3B0(gtx_0x106CPtr(self), idx);
     }
     int16_t GetPaletteBaseOfType(int32_t palette_type) const
     {
-        return Ops().gtx_0x106C.GetPaletteBaseOfType(gtx_0x106CRef(self), palette_type);
+        return Ops().gtx_0x106C.GetPaletteBaseOfType(gtx_0x106CPtr(self), palette_type);
     }
     bool does_car_exist(uint8_t model_idx) const
     {
-        return Ops().gtx_0x106C.does_car_exist(gtx_0x106CRef(self), model_idx);
+        return Ops().gtx_0x106C.does_car_exist(gtx_0x106CPtr(self), model_idx);
     }
     car_info* get_car_info_4BF1F0(uint8_t model_idx) const
     {
-        return Ops().gtx_0x106C.get_car_info_4BF1F0(gtx_0x106CRef(self), model_idx);
+        return Ops().gtx_0x106C.get_car_info_4BF1F0(gtx_0x106CPtr(self), model_idx);
     }
 };
 
@@ -3095,10 +3932,15 @@ struct rngView
     {
         return Layouts().rng.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    rngPtr operator&() const
+    {
+        return rngPtr(self);
+    }
     int32_t& mRng = Field<int32_t>(self, Layouts().rng.mRng);
     int32_t get_cur_rng() const
     {
-        return Ops().rng.get_cur_rng(rngRef(self));
+        return Ops().rng.get_cur_rng(rngPtr(self));
     }
 };
 
@@ -3117,13 +3959,18 @@ struct root_soundView
     {
         return Layouts().root_sound.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    root_soundPtr operator&() const
+    {
+        return root_soundPtr(self);
+    }
     SoundObject* DestroySoundObj(SoundObject* pSoundObj) const
     {
-        return Ops().root_sound.DestroySoundObj(root_soundRef(self), pSoundObj);
+        return Ops().root_sound.DestroySoundObj(root_soundPtr(self), pSoundObj);
     }
     void PlayVoice(int32_t voice) const
     {
-        Ops().root_sound.PlayVoice(root_soundRef(self), voice);
+        Ops().root_sound.PlayVoice(root_soundPtr(self), voice);
     }
 };
 
@@ -3142,6 +3989,11 @@ struct sound_0x68View
     {
         return Layouts().sound_0x68.size;
     }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    sound_0x68Ptr operator&() const
+    {
+        return sound_0x68Ptr(self);
+    }
     int32_t& mEntityIndex = Field<int32_t>(self, Layouts().sound_0x68.mEntityIndex);
     char& mSampleIndex = Field<char>(self, Layouts().sound_0x68.mSampleIndex);
     SoundPos& mObj = Field<SoundPos>(self, Layouts().sound_0x68.mObj);
@@ -3152,7 +4004,7 @@ struct sound_0x68View
     int32_t& mFramesToPlay = Field<int32_t>(self, Layouts().sound_0x68.mFramesToPlay);
     uint32_t& mReleasingVolumeDivider = Field<uint32_t>(self, Layouts().sound_0x68.mReleasingVolumeDivider);
     int32_t& mType = Field<int32_t>(self, Layouts().sound_0x68.mType);
-    sound_0x68Ref& mpReleaseSource = Field<sound_0x68Ref>(self, Layouts().sound_0x68.mpReleaseSource);
+    sound_0x68Ptr& mpReleaseSource = Field<sound_0x68Ptr>(self, Layouts().sound_0x68.mpReleaseSource);
 };
 
 // sound_obj
@@ -3169,6 +4021,11 @@ struct sound_objView
     static uint32_t Size()
     {
         return Layouts().sound_obj.size;
+    }
+    // An embedded object's address (reG2's &player->mCamera): its handle
+    sound_objPtr operator&() const
+    {
+        return sound_objPtr(self);
     }
     bool& mbSoundInitialized = Field<bool>(self, Layouts().sound_obj.mbSoundInitialized);
     bool& mIsPaused = Field<bool>(self, Layouts().sound_obj.mIsPaused);
@@ -3197,27 +4054,27 @@ struct sound_objView
     int32_t& mMainVariant = Field<int32_t>(self, Layouts().sound_obj.mMainVariant);
     void ProcessType10_Vocals() const
     {
-        Ops().sound_obj.ProcessType10_Vocals(sound_objRef(self));
+        Ops().sound_obj.ProcessType10_Vocals(sound_objPtr(self));
     }
     void IncrementAudioEntitiesAge() const
     {
-        Ops().sound_obj.IncrementAudioEntitiesAge(sound_objRef(self));
+        Ops().sound_obj.IncrementAudioEntitiesAge(sound_objPtr(self));
     }
     void InterrogateAudioEntities() const
     {
-        Ops().sound_obj.InterrogateAudioEntities(sound_objRef(self));
+        Ops().sound_obj.InterrogateAudioEntities(sound_objPtr(self));
     }
     void AddSampleToRequestedQueue() const
     {
-        Ops().sound_obj.AddSampleToRequestedQueue(sound_objRef(self));
+        Ops().sound_obj.AddSampleToRequestedQueue(sound_objPtr(self));
     }
     void ClearRequestedQueue() const
     {
-        Ops().sound_obj.ClearRequestedQueue(sound_objRef(self));
+        Ops().sound_obj.ClearRequestedQueue(sound_objPtr(self));
     }
     void GenerateIntegerRandomNumberTable() const
     {
-        Ops().sound_obj.GenerateIntegerRandomNumberTable(sound_objRef(self));
+        Ops().sound_obj.GenerateIntegerRandomNumberTable(sound_objPtr(self));
     }
 };
 
@@ -3239,109 +4096,119 @@ inline constexpr GlobalValue<bool, &GlobalTable::bSkip_police> bSkip_police{};
 
 inline constexpr GlobalValue<bool, &GlobalTable::bSkip_recycling> bSkip_recycling{};
 
-inline constexpr GlobalPtr<CarAIPoolRef, &GlobalTable::gCarAI_78_Pool> gCarAI_78_Pool{};
+inline constexpr GlobalPtr<CarAIPoolPtr, &GlobalTable::gCarAI_78_Pool> gCarAI_78_Pool{};
 
-inline constexpr GlobalPtr<CarChaseTaskTableRef, &GlobalTable::gCarChaseTaskTable> gCarChaseTaskTable{};
+inline constexpr GlobalPtr<CarChaseTaskTablePtr, &GlobalTable::gCarChaseTaskTable> gCarChaseTaskTable{};
 
-inline constexpr GlobalPtr<CarManagerRef, &GlobalTable::gCarManager_6C> gCarManager_6C{};
+inline constexpr GlobalPtr<CarManagerPtr, &GlobalTable::gCarManager_6C> gCarManager_6C{};
 
-inline constexpr GlobalPtr<CarPoolRef, &GlobalTable::gCar_BC_Pool> gCar_BC_Pool{};
+inline constexpr GlobalPtr<CarPoolPtr, &GlobalTable::gCar_BC_Pool> gCar_BC_Pool{};
 
-inline constexpr GlobalPtr<CharPoolRef, &GlobalTable::gChar_B4_Pool> gChar_B4_Pool{};
+inline constexpr GlobalPtr<CharPoolPtr, &GlobalTable::gChar_B4_Pool> gChar_B4_Pool{};
 
-inline constexpr GlobalPtr<CollisionSoundQueueRef, &GlobalTable::gCollisionSoundQueue> gCollisionSoundQueue{};
+inline constexpr GlobalPtr<CollisionSoundQueuePtr, &GlobalTable::gCollisionSoundQueue> gCollisionSoundQueue{};
 
-inline constexpr GlobalPtr<CrimeReportQueueRef, &GlobalTable::gCrimeReportQueue> gCrimeReportQueue{};
+inline constexpr GlobalPtr<CrimeReportQueuePtr, &GlobalTable::gCrimeReportQueue> gCrimeReportQueue{};
 
-inline constexpr GlobalPtr<DoorPoolRef, &GlobalTable::gDoor_4D4> gDoor_4D4{};
+inline constexpr GlobalPtr<DoorPoolPtr, &GlobalTable::gDoor_4D4> gDoor_4D4{};
 
-inline constexpr GlobalPtr<ExplosionPool_3D4Ref, &GlobalTable::gExplosionPool_3D4> gExplosionPool_3D4{};
+inline constexpr GlobalPtr<ExplosionPool_3D4Ptr, &GlobalTable::gExplosionPool_3D4> gExplosionPool_3D4{};
 
-inline constexpr GlobalPtr<ExplosionPoolRef, &GlobalTable::gExplosionPool_7A8> gExplosionPool_7A8{};
+inline constexpr GlobalPtr<ExplosionPoolPtr, &GlobalTable::gExplosionPool_7A8> gExplosionPool_7A8{};
 
-inline constexpr GlobalObject<GameSessionRef, &GlobalTable::gGameSession> gGameSession{};
+inline constexpr GlobalObject<GameSessionPtr, &GlobalTable::gGameSession> gGameSession{};
 
-inline constexpr GlobalPtr<GameRef, &GlobalTable::gGame_0x40> gGame_0x40{};
+inline constexpr GlobalPtr<GamePtr, &GlobalTable::gGame_0x40> gGame_0x40{};
 
-inline constexpr GlobalPtr<GangPoolRef, &GlobalTable::gGangPool_CA8> gGangPool_CA8{};
+inline constexpr GlobalPtr<GangPoolPtr, &GlobalTable::gGangPool_CA8> gGangPool_CA8{};
 
-inline constexpr GlobalPtr<gtx_0x106CRef, &GlobalTable::gGtx_0x106C> gGtx_0x106C{};
+inline constexpr GlobalPtr<GridCell_PoolPtr, &GlobalTable::gGridCell_Pool> gGridCell_Pool{};
 
-inline constexpr GlobalPtr<HudRef, &GlobalTable::gHud_2B00> gHud_2B00{};
+inline constexpr GlobalPtr<GridSpriteLink_PoolPtr, &GlobalTable::gGridSpriteLink_Pool> gGridSpriteLink_Pool{};
 
-inline constexpr GlobalPtr<Map_0x370Ref, &GlobalTable::gMap_0x370> gMap_0x370{};
+inline constexpr GlobalPtr<gtx_0x106CPtr, &GlobalTable::gGtx_0x106C> gGtx_0x106C{};
+
+inline constexpr GlobalPtr<HudPtr, &GlobalTable::gHud_2B00> gHud_2B00{};
+
+inline constexpr GlobalValue<LightPtr*, &GlobalTable::gLightGrid> gLightGrid{};
+
+inline constexpr GlobalPtr<Map_0x370Ptr, &GlobalTable::gMap_0x370> gMap_0x370{};
+
+inline constexpr GlobalObject<NetPlayPtr, &GlobalTable::gNetPlay> gNetPlay{};
+
+inline constexpr GlobalValue<uint8_t, &GlobalTable::gNumDummyChars> gNumDummyChars{};
 
 inline constexpr GlobalValue<uint32_t, &GlobalTable::gObj3C_live_count> gObj3C_live_count{};
 
-inline constexpr GlobalPtr<ObjectDefinitionsRef, &GlobalTable::gObjectDefinitions> gObjectDefinitions{};
+inline constexpr GlobalPtr<ObjectDefinitionsPtr, &GlobalTable::gObjectDefinitions> gObjectDefinitions{};
 
-inline constexpr GlobalValue<void*, &GlobalTable::gObject_2C_Pool> gObject_2C_Pool{};
+inline constexpr GlobalPtr<Pool_Object_3825Ptr, &GlobalTable::gObject_2C_Pool> gObject_2C_Pool{};
 
-inline constexpr GlobalValue<void*, &GlobalTable::gObject_3C_Pool> gObject_3C_Pool{};
+inline constexpr GlobalPtr<Object_3C_PoolPtr, &GlobalTable::gObject_3C_Pool> gObject_3C_Pool{};
 
-inline constexpr GlobalPtr<Object_5CRef, &GlobalTable::gObject_5C> gObject_5C{};
+inline constexpr GlobalPtr<Object_5CPtr, &GlobalTable::gObject_5C> gObject_5C{};
 
-inline constexpr GlobalValue<void*, &GlobalTable::gObject_8_Pool> gObject_8_Pool{};
+inline constexpr GlobalPtr<Object_8_PoolPtr, &GlobalTable::gObject_8_Pool> gObject_8_Pool{};
 
-inline constexpr GlobalValue<void*, &GlobalTable::gParticle_4C_Pool> gParticle_4C_Pool{};
+inline constexpr GlobalPtr<Pool_Particle_4C_500Ptr, &GlobalTable::gParticle_4C_Pool> gParticle_4C_Pool{};
 
-inline constexpr GlobalPtr<ParticleManagerRef, &GlobalTable::gParticle_8> gParticle_8{};
+inline constexpr GlobalPtr<ParticleManagerPtr, &GlobalTable::gParticle_8> gParticle_8{};
 
-inline constexpr GlobalPtr<PedManagerRef, &GlobalTable::gPedManager> gPedManager{};
+inline constexpr GlobalPtr<PedManagerPtr, &GlobalTable::gPedManager> gPedManager{};
 
-inline constexpr GlobalPtr<PedPoolRef, &GlobalTable::gPedPool> gPedPool{};
+inline constexpr GlobalPtr<PedPoolPtr, &GlobalTable::gPedPool> gPedPool{};
 
-inline constexpr GlobalPtr<PedRefTableRef, &GlobalTable::gPedRefTable_7F8> gPedRefTable_7F8{};
+inline constexpr GlobalPtr<PedRefTablePtr, &GlobalTable::gPedRefTable_7F8> gPedRefTable_7F8{};
 
-inline constexpr GlobalPtr<PoliceRef, &GlobalTable::gPolice_7B8> gPolice_7B8{};
+inline constexpr GlobalPtr<PolicePtr, &GlobalTable::gPolice_7B8> gPolice_7B8{};
 
-inline constexpr GlobalPtr<PublicTransportRef, &GlobalTable::gPublicTransport_181C> gPublicTransport_181C{};
+inline constexpr GlobalPtr<PublicTransportPtr, &GlobalTable::gPublicTransport_181C> gPublicTransport_181C{};
 
-inline constexpr GlobalObject<root_soundRef, &GlobalTable::gRoot_sound> gRoot_sound{};
+inline constexpr GlobalObject<root_soundPtr, &GlobalTable::gRoot_sound> gRoot_sound{};
 
-inline constexpr GlobalObject<cSampleManagerRef, &GlobalTable::gSampManager> gSampManager{};
+inline constexpr GlobalObject<cSampleManagerPtr, &GlobalTable::gSampManager> gSampManager{};
 
-inline constexpr GlobalPtr<ScriptManagerRef, &GlobalTable::gScriptManager> gScriptManager{};
+inline constexpr GlobalPtr<ScriptManagerPtr, &GlobalTable::gScriptManager> gScriptManager{};
 
-inline constexpr GlobalObject<sound_objRef, &GlobalTable::gSound_obj> gSound_obj{};
+inline constexpr GlobalObject<sound_objPtr, &GlobalTable::gSound_obj> gSound_obj{};
 
-inline constexpr GlobalPtr<SpriteGridRef, &GlobalTable::gSpriteGrid_1> gSpriteGrid_1{};
+inline constexpr GlobalPtr<SpriteGridPtr, &GlobalTable::gSpriteGrid_1> gSpriteGrid_1{};
 
-inline constexpr GlobalPtr<SpriteGridRef, &GlobalTable::gSpriteGrid_2> gSpriteGrid_2{};
+inline constexpr GlobalPtr<SpriteGridPtr, &GlobalTable::gSpriteGrid_2> gSpriteGrid_2{};
 
-inline constexpr GlobalPtr<SpriteGridRef, &GlobalTable::gSpriteGrid_3> gSpriteGrid_3{};
+inline constexpr GlobalPtr<SpriteGridPtr, &GlobalTable::gSpriteGrid_3> gSpriteGrid_3{};
 
-inline constexpr GlobalPtr<SpritePoolRef, &GlobalTable::gSpritePool> gSpritePool{};
+inline constexpr GlobalPtr<SpritePoolPtr, &GlobalTable::gSpritePool> gSpritePool{};
 
-inline constexpr GlobalPtr<SpriteShapePoolRef, &GlobalTable::gSpriteShapePool> gSpriteShapePool{};
+inline constexpr GlobalPtr<SpriteShapePoolPtr, &GlobalTable::gSpriteShapePool> gSpriteShapePool{};
 
 inline constexpr GlobalValue<int16_t, &GlobalTable::gStyleMessageFont> gStyleMessageFont{};
 
 inline constexpr GlobalValue<int16_t, &GlobalTable::gStyleTextFont> gStyleTextFont{};
 
-inline constexpr GlobalObject<TagGameRef, &GlobalTable::gTagGame> gTagGame{};
+inline constexpr GlobalObject<TagGamePtr, &GlobalTable::gTagGame> gTagGame{};
 
-inline constexpr GlobalPtr<TextTableRef, &GlobalTable::gText_0x14> gText_0x14{};
+inline constexpr GlobalPtr<TextTablePtr, &GlobalTable::gText_0x14> gText_0x14{};
 
-inline constexpr GlobalPtr<TrafficLightsRef, &GlobalTable::gTrafficLights_194> gTrafficLights_194{};
+inline constexpr GlobalPtr<TrafficLightsPtr, &GlobalTable::gTrafficLights_194> gTrafficLights_194{};
 
-inline constexpr GlobalPtr<TrailerPoolRef, &GlobalTable::gTrailerPool> gTrailerPool{};
+inline constexpr GlobalPtr<TrailerPoolPtr, &GlobalTable::gTrailerPool> gTrailerPool{};
 
-inline constexpr GlobalPtr<CameraRef, &GlobalTable::gViewCamera> gViewCamera{};
+inline constexpr GlobalPtr<CameraPtr, &GlobalTable::gViewCamera> gViewCamera{};
 
-inline constexpr GlobalPtr<WeaponPoolRef, &GlobalTable::gWeapon_30_Pool> gWeapon_30_Pool{};
+inline constexpr GlobalPtr<WeaponPoolPtr, &GlobalTable::gWeapon_30_Pool> gWeapon_30_Pool{};
 
-inline constexpr GlobalPtr<WeaponManagerRef, &GlobalTable::gWeapon_8> gWeapon_8{};
+inline constexpr GlobalPtr<WeaponManagerPtr, &GlobalTable::gWeapon_8> gWeapon_8{};
 
-inline constexpr GlobalPtr<MapRendererRef, &GlobalTable::gpMapRenderer> gpMapRenderer{};
+inline constexpr GlobalPtr<MapRendererPtr, &GlobalTable::gpMapRenderer> gpMapRenderer{};
 
-inline constexpr GlobalPtr<rngRef, &GlobalTable::gpRng> gpRng{};
+inline constexpr GlobalPtr<rngPtr, &GlobalTable::gpRng> gpRng{};
 
-inline constexpr GlobalPtr<ScriptThreadPoolRef, &GlobalTable::miss2_0x11C_Pool> miss2_0x11C_Pool{};
+inline constexpr GlobalPtr<ScriptThreadPoolPtr, &GlobalTable::miss2_0x11C_Pool> miss2_0x11C_Pool{};
 
 inline constexpr GlobalValue<int32_t (*)(Vert*, int32_t), &GlobalTable::pgbh_DrawFlatRect> pgbh_DrawFlatRect{};
 
-inline constexpr GlobalValue<void (*)(int32_t, STextureRef, Vert*, int32_t), &GlobalTable::pgbh_DrawQuad> pgbh_DrawQuad{};
+inline constexpr GlobalValue<void (*)(int32_t, STexturePtr, Vert*, int32_t), &GlobalTable::pgbh_DrawQuad> pgbh_DrawQuad{};
 
 // The game's free functions, by reG2's name.
 

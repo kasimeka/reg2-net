@@ -2976,304 +2976,340 @@ enum Type : uint32_t
 // Handles: the host's objects, typed, never dereferenced by the library.
 
 struct ArrowTraceView;
-using ArrowTraceRef = Handle<ArrowTraceView>;
+using ArrowTracePtr = Handle<ArrowTraceView>;
 
 struct AttachedSpriteView;
-using AttachedSpriteRef = Handle<AttachedSpriteView>;
+using AttachedSpritePtr = Handle<AttachedSpriteView>;
 
 struct AudioEntityView;
-using AudioEntityRef = Handle<AudioEntityView>;
+using AudioEntityPtr = Handle<AudioEntityView>;
 
 struct CameraView;
-using CameraRef = Handle<CameraView>;
+using CameraPtr = Handle<CameraView>;
 
 struct CarView;
-using CarRef = Handle<CarView>;
+using CarPtr = Handle<CarView>;
 
 struct CarAIView;
-using CarAIRef = Handle<CarAIView>;
+using CarAIPtr = Handle<CarAIView>;
 
 struct CarAIPoolView;
-using CarAIPoolRef = Handle<CarAIPoolView>;
+using CarAIPoolPtr = Handle<CarAIPoolView>;
 
 struct CarChaseTaskView;
-using CarChaseTaskRef = Handle<CarChaseTaskView>;
+using CarChaseTaskPtr = Handle<CarChaseTaskView>;
 
 struct CarChaseTaskTableView;
-using CarChaseTaskTableRef = Handle<CarChaseTaskTableView>;
+using CarChaseTaskTablePtr = Handle<CarChaseTaskTableView>;
 
 struct CarManagerView;
-using CarManagerRef = Handle<CarManagerView>;
+using CarManagerPtr = Handle<CarManagerView>;
 
 struct CarPhysicsView;
-using CarPhysicsRef = Handle<CarPhysicsView>;
+using CarPhysicsPtr = Handle<CarPhysicsView>;
 
 struct CarPoolView;
-using CarPoolRef = Handle<CarPoolView>;
+using CarPoolPtr = Handle<CarPoolView>;
 
 struct CharView;
-using CharRef = Handle<CharView>;
+using CharPtr = Handle<CharView>;
 
 struct CharPoolView;
-using CharPoolRef = Handle<CharPoolView>;
+using CharPoolPtr = Handle<CharPoolView>;
 
 struct CollisionSoundQueueView;
-using CollisionSoundQueueRef = Handle<CollisionSoundQueueView>;
+using CollisionSoundQueuePtr = Handle<CollisionSoundQueueView>;
 
 struct CrimeReportQueueView;
-using CrimeReportQueueRef = Handle<CrimeReportQueueView>;
+using CrimeReportQueuePtr = Handle<CrimeReportQueueView>;
 
 struct DoorView;
-using DoorRef = Handle<DoorView>;
+using DoorPtr = Handle<DoorView>;
 
 struct DoorDataView;
-using DoorDataRef = Handle<DoorDataView>;
+using DoorDataPtr = Handle<DoorDataView>;
 
 struct DoorPoolView;
-using DoorPoolRef = Handle<DoorPoolView>;
+using DoorPoolPtr = Handle<DoorPoolView>;
 
 struct ExplosionView;
-using ExplosionRef = Handle<ExplosionView>;
+using ExplosionPtr = Handle<ExplosionView>;
 
 struct ExplosionPoolView;
-using ExplosionPoolRef = Handle<ExplosionPoolView>;
+using ExplosionPoolPtr = Handle<ExplosionPoolView>;
 
 struct ExplosionPool_3D4View;
-using ExplosionPool_3D4Ref = Handle<ExplosionPool_3D4View>;
+using ExplosionPool_3D4Ptr = Handle<ExplosionPool_3D4View>;
 
 struct FrontendView;
-using FrontendRef = Handle<FrontendView>;
+using FrontendPtr = Handle<FrontendView>;
 
 struct GameView;
-using GameRef = Handle<GameView>;
+using GamePtr = Handle<GameView>;
 
 struct GameSessionView;
-using GameSessionRef = Handle<GameSessionView>;
+using GameSessionPtr = Handle<GameSessionView>;
 
 struct GangView;
-using GangRef = Handle<GangView>;
+using GangPtr = Handle<GangView>;
 
 struct GangPoolView;
-using GangPoolRef = Handle<GangPoolView>;
+using GangPoolPtr = Handle<GangPoolView>;
 
 struct GridCellView;
-using GridCellRef = Handle<GridCellView>;
+using GridCellPtr = Handle<GridCellView>;
+
+struct GridCell_PoolView;
+using GridCell_PoolPtr = Handle<GridCell_PoolView>;
 
 struct GridSpriteLinkView;
-using GridSpriteLinkRef = Handle<GridSpriteLinkView>;
+using GridSpriteLinkPtr = Handle<GridSpriteLinkView>;
+
+struct GridSpriteLink_PoolView;
+using GridSpriteLink_PoolPtr = Handle<GridSpriteLink_PoolView>;
 
 struct HudView;
-using HudRef = Handle<HudView>;
+using HudPtr = Handle<HudView>;
 
 struct Hud_ArrowView;
-using Hud_ArrowRef = Handle<Hud_ArrowView>;
+using Hud_ArrowPtr = Handle<Hud_ArrowView>;
 
 struct Hud_ArrowGangInfoView;
-using Hud_ArrowGangInfoRef = Handle<Hud_ArrowGangInfoView>;
+using Hud_ArrowGangInfoPtr = Handle<Hud_ArrowGangInfoView>;
 
 struct Hud_ArrowTargetsView;
-using Hud_ArrowTargetsRef = Handle<Hud_ArrowTargetsView>;
+using Hud_ArrowTargetsPtr = Handle<Hud_ArrowTargetsView>;
 
 struct Hud_Arrow_7C_ArrayView;
-using Hud_Arrow_7C_ArrayRef = Handle<Hud_Arrow_7C_ArrayView>;
+using Hud_Arrow_7C_ArrayPtr = Handle<Hud_Arrow_7C_ArrayView>;
 
 struct Hud_MpMessageView;
-using Hud_MpMessageRef = Handle<Hud_MpMessageView>;
+using Hud_MpMessagePtr = Handle<Hud_MpMessageView>;
+
+struct LightView;
+using LightPtr = Handle<LightView>;
 
 struct MapRendererView;
-using MapRendererRef = Handle<MapRendererView>;
+using MapRendererPtr = Handle<MapRendererView>;
 
 struct Map_0x370View;
-using Map_0x370Ref = Handle<Map_0x370View>;
+using Map_0x370Ptr = Handle<Map_0x370View>;
 
 struct NetPlayView;
-using NetPlayRef = Handle<NetPlayView>;
+using NetPlayPtr = Handle<NetPlayView>;
 
 struct NetworkGameSettingsView;
-using NetworkGameSettingsRef = Handle<NetworkGameSettingsView>;
+using NetworkGameSettingsPtr = Handle<NetworkGameSettingsView>;
 
 struct Network_Game_SessionView;
-using Network_Game_SessionRef = Handle<Network_Game_SessionView>;
+using Network_Game_SessionPtr = Handle<Network_Game_SessionView>;
 
 struct Network_PlayerInputsView;
-using Network_PlayerInputsRef = Handle<Network_PlayerInputsView>;
+using Network_PlayerInputsPtr = Handle<Network_PlayerInputsView>;
 
 struct ObjectView;
-using ObjectRef = Handle<ObjectView>;
+using ObjectPtr = Handle<ObjectView>;
 
 struct Object_TAnyView;
-using Object_TAnyRef = Handle<Object_TAnyView>;
+using Object_TAnyPtr = Handle<Object_TAnyView>;
 
 struct ObjectDefinitionView;
-using ObjectDefinitionRef = Handle<ObjectDefinitionView>;
+using ObjectDefinitionPtr = Handle<ObjectDefinitionView>;
 
 struct ObjectDefinitionsView;
-using ObjectDefinitionsRef = Handle<ObjectDefinitionsView>;
+using ObjectDefinitionsPtr = Handle<ObjectDefinitionsView>;
 
 struct Object_3CView;
-using Object_3CRef = Handle<Object_3CView>;
+using Object_3CPtr = Handle<Object_3CView>;
+
+struct Object_3C_PoolView;
+using Object_3C_PoolPtr = Handle<Object_3C_PoolView>;
 
 struct Object_5CView;
-using Object_5CRef = Handle<Object_5CView>;
+using Object_5CPtr = Handle<Object_5CView>;
 
 struct Object_8View;
-using Object_8Ref = Handle<Object_8View>;
+using Object_8Ptr = Handle<Object_8View>;
+
+struct Object_8_PoolView;
+using Object_8_PoolPtr = Handle<Object_8_PoolView>;
 
 struct ParticleManagerView;
-using ParticleManagerRef = Handle<ParticleManagerView>;
+using ParticleManagerPtr = Handle<ParticleManagerView>;
 
 struct Particle_4CView;
-using Particle_4CRef = Handle<Particle_4CView>;
+using Particle_4CPtr = Handle<Particle_4CView>;
 
 struct PedView;
-using PedRef = Handle<PedView>;
+using PedPtr = Handle<PedView>;
 
 struct PedGroupView;
-using PedGroupRef = Handle<PedGroupView>;
+using PedGroupPtr = Handle<PedGroupView>;
 
 struct PedListNodeView;
-using PedListNodeRef = Handle<PedListNodeView>;
+using PedListNodePtr = Handle<PedListNodeView>;
 
 struct PedManagerView;
-using PedManagerRef = Handle<PedManagerView>;
+using PedManagerPtr = Handle<PedManagerView>;
 
 struct PedPoolView;
-using PedPoolRef = Handle<PedPoolView>;
+using PedPoolPtr = Handle<PedPoolView>;
 
 struct PedRefTableView;
-using PedRefTableRef = Handle<PedRefTableView>;
+using PedRefTablePtr = Handle<PedRefTableView>;
 
 struct Ped_ListView;
-using Ped_ListRef = Handle<Ped_ListView>;
+using Ped_ListPtr = Handle<Ped_ListView>;
 
 struct PlayerView;
-using PlayerRef = Handle<PlayerView>;
+using PlayerPtr = Handle<PlayerView>;
 
 struct PlayerScoreTrackerView;
-using PlayerScoreTrackerRef = Handle<PlayerScoreTrackerView>;
+using PlayerScoreTrackerPtr = Handle<PlayerScoreTrackerView>;
 
 struct PoliceView;
-using PoliceRef = Handle<PoliceView>;
+using PolicePtr = Handle<PoliceView>;
 
 struct PolicePursuitTargetView;
-using PolicePursuitTargetRef = Handle<PolicePursuitTargetView>;
+using PolicePursuitTargetPtr = Handle<PolicePursuitTargetView>;
 
 struct Pool_Car_306View;
-using Pool_Car_306Ref = Handle<Pool_Car_306View>;
+using Pool_Car_306Ptr = Handle<Pool_Car_306View>;
+
+struct Pool_Object_3825View;
+using Pool_Object_3825Ptr = Handle<Pool_Object_3825View>;
+
+struct Pool_Particle_4C_500View;
+using Pool_Particle_4C_500Ptr = Handle<Pool_Particle_4C_500View>;
 
 struct Pool_Ped_200View;
-using Pool_Ped_200Ref = Handle<Pool_Ped_200View>;
+using Pool_Ped_200Ptr = Handle<Pool_Ped_200View>;
 
 struct Pool_ScriptThread_8View;
-using Pool_ScriptThread_8Ref = Handle<Pool_ScriptThread_8View>;
+using Pool_ScriptThread_8Ptr = Handle<Pool_ScriptThread_8View>;
 
 struct Pool_Weapon_255View;
-using Pool_Weapon_255Ref = Handle<Pool_Weapon_255View>;
+using Pool_Weapon_255Ptr = Handle<Pool_Weapon_255View>;
 
 struct PoolBasic_Char_400View;
-using PoolBasic_Char_400Ref = Handle<PoolBasic_Char_400View>;
+using PoolBasic_Char_400Ptr = Handle<PoolBasic_Char_400View>;
+
+struct PoolBasic_GridCell_6000View;
+using PoolBasic_GridCell_6000Ptr = Handle<PoolBasic_GridCell_6000View>;
+
+struct PoolBasic_GridSpriteLink_4096View;
+using PoolBasic_GridSpriteLink_4096Ptr = Handle<PoolBasic_GridSpriteLink_4096View>;
+
+struct PoolBasic_Object_3C_385View;
+using PoolBasic_Object_3C_385Ptr = Handle<PoolBasic_Object_3C_385View>;
+
+struct PoolBasic_Object_8_1101View;
+using PoolBasic_Object_8_1101Ptr = Handle<PoolBasic_Object_8_1101View>;
 
 struct PoolBasic_Sprite_5031View;
-using PoolBasic_Sprite_5031Ref = Handle<PoolBasic_Sprite_5031View>;
+using PoolBasic_Sprite_5031Ptr = Handle<PoolBasic_Sprite_5031View>;
 
 struct PoolBasic_SpriteShape_5031View;
-using PoolBasic_SpriteShape_5031Ref = Handle<PoolBasic_SpriteShape_5031View>;
+using PoolBasic_SpriteShape_5031Ptr = Handle<PoolBasic_SpriteShape_5031View>;
 
 struct PoolBasic_Trailer_10View;
-using PoolBasic_Trailer_10Ref = Handle<PoolBasic_Trailer_10View>;
+using PoolBasic_Trailer_10Ptr = Handle<PoolBasic_Trailer_10View>;
 
 struct PublicTransportView;
-using PublicTransportRef = Handle<PublicTransportView>;
+using PublicTransportPtr = Handle<PublicTransportView>;
 
 struct RollingDigitCounterView;
-using RollingDigitCounterRef = Handle<RollingDigitCounterView>;
+using RollingDigitCounterPtr = Handle<RollingDigitCounterView>;
 
 struct STextureView;
-using STextureRef = Handle<STextureView>;
+using STexturePtr = Handle<STextureView>;
 
 struct ScriptManagerView;
-using ScriptManagerRef = Handle<ScriptManagerView>;
+using ScriptManagerPtr = Handle<ScriptManagerView>;
 
 struct ScriptThreadView;
-using ScriptThreadRef = Handle<ScriptThreadView>;
+using ScriptThreadPtr = Handle<ScriptThreadView>;
 
 struct ScriptThreadPoolView;
-using ScriptThreadPoolRef = Handle<ScriptThreadPoolView>;
+using ScriptThreadPoolPtr = Handle<ScriptThreadPoolView>;
+
+struct SoundPosEntryView;
+using SoundPosEntryPtr = Handle<SoundPosEntryView>;
 
 struct SpriteView;
-using SpriteRef = Handle<SpriteView>;
+using SpritePtr = Handle<SpriteView>;
 
 struct SpriteGridView;
-using SpriteGridRef = Handle<SpriteGridView>;
+using SpriteGridPtr = Handle<SpriteGridView>;
 
 struct SpriteListView;
-using SpriteListRef = Handle<SpriteListView>;
+using SpriteListPtr = Handle<SpriteListView>;
 
 struct SpriteList_4_dtorView;
-using SpriteList_4_dtorRef = Handle<SpriteList_4_dtorView>;
+using SpriteList_4_dtorPtr = Handle<SpriteList_4_dtorView>;
 
 struct SpritePoolView;
-using SpritePoolRef = Handle<SpritePoolView>;
+using SpritePoolPtr = Handle<SpritePoolView>;
 
 struct SpriteShapeView;
-using SpriteShapeRef = Handle<SpriteShapeView>;
+using SpriteShapePtr = Handle<SpriteShapeView>;
 
 struct SpriteShapePoolView;
-using SpriteShapePoolRef = Handle<SpriteShapePoolView>;
+using SpriteShapePoolPtr = Handle<SpriteShapePoolView>;
 
 struct TagGameView;
-using TagGameRef = Handle<TagGameView>;
+using TagGamePtr = Handle<TagGameView>;
 
 struct TextTableView;
-using TextTableRef = Handle<TextTableView>;
+using TextTablePtr = Handle<TextTableView>;
 
 struct TrafficLightView;
-using TrafficLightRef = Handle<TrafficLightView>;
+using TrafficLightPtr = Handle<TrafficLightView>;
 
 struct TrafficLightsView;
-using TrafficLightsRef = Handle<TrafficLightsView>;
+using TrafficLightsPtr = Handle<TrafficLightsView>;
 
 struct TrailerView;
-using TrailerRef = Handle<TrailerView>;
+using TrailerPtr = Handle<TrailerView>;
 
 struct TrailerPoolView;
-using TrailerPoolRef = Handle<TrailerPoolView>;
+using TrailerPoolPtr = Handle<TrailerPoolView>;
 
 struct TrainView;
-using TrainRef = Handle<TrainView>;
+using TrainPtr = Handle<TrainView>;
 
 struct TrainStationView;
-using TrainStationRef = Handle<TrainStationView>;
+using TrainStationPtr = Handle<TrainStationView>;
 
 struct WeaponView;
-using WeaponRef = Handle<WeaponView>;
+using WeaponPtr = Handle<WeaponView>;
 
 struct WeaponManagerView;
-using WeaponManagerRef = Handle<WeaponManagerView>;
+using WeaponManagerPtr = Handle<WeaponManagerView>;
 
 struct WeaponPoolView;
-using WeaponPoolRef = Handle<WeaponPoolView>;
+using WeaponPoolPtr = Handle<WeaponPoolView>;
 
 struct cSampleManagerView;
-using cSampleManagerRef = Handle<cSampleManagerView>;
+using cSampleManagerPtr = Handle<cSampleManagerView>;
 
 struct gmp_zone_listView;
-using gmp_zone_listRef = Handle<gmp_zone_listView>;
+using gmp_zone_listPtr = Handle<gmp_zone_listView>;
 
 struct gtx_0x106CView;
-using gtx_0x106CRef = Handle<gtx_0x106CView>;
+using gtx_0x106CPtr = Handle<gtx_0x106CView>;
 
 struct rngView;
-using rngRef = Handle<rngView>;
+using rngPtr = Handle<rngView>;
 
 struct root_soundView;
-using root_soundRef = Handle<root_soundView>;
+using root_soundPtr = Handle<root_soundView>;
 
 struct sound_0x68View;
-using sound_0x68Ref = Handle<sound_0x68View>;
+using sound_0x68Ptr = Handle<sound_0x68View>;
 
 struct sound_objView;
-using sound_objRef = Handle<sound_objView>;
+using sound_objPtr = Handle<sound_objView>;
 
 // The value types the engine copies: every member, in the game's order (the host's must match).
 
@@ -3488,11 +3524,11 @@ union SoundObject_SoundObjectType
     void* pHud_Pager_C;
     void* pCrusher_30;
     void* pCrane_15C;
-    WeaponRef pWeapon_30;
-    CollisionSoundQueueRef pCollisionSoundQueue;
-    CameraRef pCamera_0xBC;
+    WeaponPtr pWeapon_30;
+    CollisionSoundQueuePtr pCollisionSoundQueue;
+    CameraPtr pCamera_0xBC;
     SoundObject* pNextFree;
-    SpriteRef pSprite;
+    SpritePtr pSprite;
     void* pAny;
 };
 static_assert(sizeof(SoundObject_SoundObjectType) == 8);
@@ -3660,14 +3696,14 @@ struct CameraLayout
 
 struct CameraOps
 {
-    PedRef (*GetFollowedPed)(CameraRef);
-    void (*UpdateBoundaries)(CameraRef);
-    void (*ResetCameraSmoothing)(CameraRef);
-    void (*SetScreenSize)(CameraRef, uint32_t, uint32_t);
-    void (*UpdateFollowPedCamera)(CameraRef, PedRef);
-    void (*ProjectWorldToScreen_4B90E0)(CameraRef, Fix16, Fix16, Fix16, Fix16*, Fix16*);
-    void (*SetSmoothFollow)(CameraRef);
-    void (*CommitPendingTarget)(CameraRef);
+    PedPtr (*GetFollowedPed)(CameraPtr);
+    void (*UpdateBoundaries)(CameraPtr);
+    void (*ResetCameraSmoothing)(CameraPtr);
+    void (*SetScreenSize)(CameraPtr, uint32_t, uint32_t);
+    void (*UpdateFollowPedCamera)(CameraPtr, PedPtr);
+    void (*ProjectWorldToScreen_4B90E0)(CameraPtr, Fix16, Fix16, Fix16, Fix16*, Fix16*);
+    void (*SetSmoothFollow)(CameraPtr);
+    void (*CommitPendingTarget)(CameraPtr);
 };
 
 // SpriteList
@@ -3679,10 +3715,10 @@ struct SpriteListLayout
 
 struct SpriteListOps
 {
-    AttachedSpriteRef (*GetSpriteForModel)(SpriteListRef, int32_t);
-    void (*DestroyAllAttached)(SpriteListRef);
-    void (*DestroyAllSprites)(SpriteListRef);
-    void (*ExpireAttachedFlames)(SpriteListRef);
+    AttachedSpritePtr (*GetSpriteForModel)(SpriteListPtr, int32_t);
+    void (*DestroyAllAttached)(SpriteListPtr);
+    void (*DestroyAllSprites)(SpriteListPtr);
+    void (*ExpireAttachedFlames)(SpriteListPtr);
 };
 
 // Ped_List
@@ -3694,7 +3730,7 @@ struct Ped_ListLayout
 
 struct Ped_ListOps
 {
-    void (*RemovePed_471240)(Ped_ListRef, PedRef);
+    void (*RemovePed_471240)(Ped_ListPtr, PedPtr);
 };
 
 // Car
@@ -3724,40 +3760,41 @@ struct CarLayout
     uint32_t mHorn;
     uint32_t mHornCooldown;
     uint32_t mWreckCountdown;
+    uint32_t mLightFlags;
 };
 
 struct CarOps
 {
-    void (*SetDriver)(CarRef, PedRef);
-    bool (*CanExitCar)(CarRef);
-    void (*GetDoorWorldPosition)(CarRef, uint8_t, Fix16*, Fix16*);
-    void (*SpawnDamageFireEffect)(CarRef, int32_t, const Fix16_Point*);
-    void (*SetupCarPhysicsAndSpriteBindingWithTrailer)(CarRef);
-    void (*HandleCarExplosion)(CarRef, int32_t);
-    int16_t (*AccumulateDamage)(CarRef, int16_t, const Fix16_Point*);
-    int16_t (*AccumulateDamage_2)(CarRef, int16_t, const Fix16_Point&);
-    void (*SpawnDriverPed)(CarRef);
-    void (*AssignDriver)(CarRef, PedRef);
-    void (*ClearDriver)(CarRef);
-    void (*TurnToWreck)(CarRef);
-    void (*DetachTrailer)(CarRef);
-    void (*AttachTrailer)(CarRef, CarRef);
-    bool (*PoolUpdate)(CarRef);
-    void (*IncrementCarStats)(CarRef, int32_t);
-    bool (*IsTrainModel)(CarRef);
-    int32_t (*TakeShopEvent)(CarRef);
-    int32_t (*TakeSoundEvent)(CarRef);
-    bool (*HasEmergencyLights)(CarRef);
-    bool (*IsTrailerInfo)(CarRef);
-    void (*CancelDespawn)(CarRef);
-    void (*SetEngineDamaged)(CarRef);
-    void (*DespawnSoon)(CarRef);
-    bool (*IsGunJeep)(CarRef);
-    bool (*IsTank)(CarRef);
-    bool (*IsFireTruck)(CarRef);
-    bool (*IsDespawning)(CarRef);
-    bool (*IsTruckCab)(CarRef);
-    void (*GetXYZ)(CarRef, Fix16*, Fix16*, Fix16*);
+    void (*SetDriver)(CarPtr, PedPtr);
+    bool (*CanExitCar)(CarPtr);
+    void (*GetDoorWorldPosition)(CarPtr, uint8_t, Fix16*, Fix16*);
+    void (*SpawnDamageFireEffect)(CarPtr, int32_t, const Fix16_Point*);
+    void (*SetupCarPhysicsAndSpriteBindingWithTrailer)(CarPtr);
+    void (*HandleCarExplosion)(CarPtr, int32_t);
+    int16_t (*AccumulateDamage)(CarPtr, int16_t, const Fix16_Point*);
+    int16_t (*AccumulateDamage_2)(CarPtr, int16_t, const Fix16_Point&);
+    void (*SpawnDriverPed)(CarPtr);
+    void (*AssignDriver)(CarPtr, PedPtr);
+    void (*ClearDriver)(CarPtr);
+    void (*TurnToWreck)(CarPtr);
+    void (*DetachTrailer)(CarPtr);
+    void (*AttachTrailer)(CarPtr, CarPtr);
+    bool (*PoolUpdate)(CarPtr);
+    void (*IncrementCarStats)(CarPtr, int32_t);
+    bool (*IsTrainModel)(CarPtr);
+    int32_t (*TakeShopEvent)(CarPtr);
+    int32_t (*TakeSoundEvent)(CarPtr);
+    bool (*HasEmergencyLights)(CarPtr);
+    bool (*IsTrailerInfo)(CarPtr);
+    void (*CancelDespawn)(CarPtr);
+    void (*SetEngineDamaged)(CarPtr);
+    void (*DespawnSoon)(CarPtr);
+    bool (*IsGunJeep)(CarPtr);
+    bool (*IsTank)(CarPtr);
+    bool (*IsFireTruck)(CarPtr);
+    bool (*IsDespawning)(CarPtr);
+    bool (*IsTruckCab)(CarPtr);
+    void (*GetXYZ)(CarPtr, Fix16*, Fix16*, Fix16*);
 };
 
 // CarAI
@@ -3793,11 +3830,13 @@ struct CarAILayout
     uint32_t mCarInCollision;
     uint32_t mYieldToCar;
     uint32_t mMaxSpeed;
+    uint32_t mFlags;
+    uint32_t mBf24;
 };
 
 struct CarAIOps
 {
-    void (*SetCar)(CarAIRef, CarRef);
+    void (*SetCar)(CarAIPtr, CarPtr);
 };
 
 // CarAIPool
@@ -3808,7 +3847,7 @@ struct CarAIPoolLayout
 
 struct CarAIPoolOps
 {
-    CarAIRef (*Allocate)(CarAIPoolRef);
+    CarAIPtr (*Allocate)(CarAIPoolPtr);
 };
 
 // CarChaseTask
@@ -3832,7 +3871,7 @@ struct CarChaseTaskTableLayout
 
 struct CarChaseTaskTableOps
 {
-    void (*FreeEntry)(CarChaseTaskTableRef, CarChaseTaskRef);
+    void (*FreeEntry)(CarChaseTaskTablePtr, CarChaseTaskPtr);
 };
 
 // CarManager
@@ -3846,9 +3885,9 @@ struct CarManagerLayout
 
 struct CarManagerOps
 {
-    PedRef (*GetSpareDriver)(CarManagerRef);
-    CarRef (*SpawnCarAt)(CarManagerRef, Fix16, Fix16, Fix16, Ang16, int32_t, Fix16);
-    TrailerRef (*SpawnCabAndTrailer)(CarManagerRef, Fix16, Fix16, Ang16, int32_t, int32_t);
+    PedPtr (*GetSpareDriver)(CarManagerPtr);
+    CarPtr (*SpawnCarAt)(CarManagerPtr, Fix16, Fix16, Fix16, Ang16, int32_t, Fix16);
+    TrailerPtr (*SpawnCabAndTrailer)(CarManagerPtr, Fix16, Fix16, Ang16, int32_t, int32_t);
 };
 
 // CarPhysics
@@ -3899,8 +3938,8 @@ struct CarPhysicsLayout
 
 struct CarPhysicsOps
 {
-    void (*SetSprite)(CarPhysicsRef, SpriteRef);
-    Fix16_Point (*get_linvel)(CarPhysicsRef);
+    void (*SetSprite)(CarPhysicsPtr, SpritePtr);
+    Fix16_Point (*get_linvel)(CarPhysicsPtr);
 };
 
 // Pool<Car, 306>
@@ -3915,10 +3954,10 @@ struct Pool_Car_306Layout
 
 struct Pool_Car_306Ops
 {
-    CarRef (*GetFirstUsed)(Pool_Car_306Ref);
-    int32_t (*PortFree)(Pool_Car_306Ref, int32_t);
-    void (*DeAllocate)(Pool_Car_306Ref, CarRef);
-    CarRef (*FindAndDeAllocate)(Pool_Car_306Ref, CarRef);
+    CarPtr (*GetFirstUsed)(Pool_Car_306Ptr);
+    int32_t (*PortFree)(Pool_Car_306Ptr, int32_t);
+    void (*DeAllocate)(Pool_Car_306Ptr, CarPtr);
+    CarPtr (*FindAndDeAllocate)(Pool_Car_306Ptr, CarPtr);
 };
 
 // CarPool
@@ -3977,11 +4016,11 @@ struct CharLayout
 
 struct CharOps
 {
-    void (*SetSpriteNum)(CharRef, int32_t);
-    void (*Set_F8_ped_state_1_433910)(CharRef, int32_t);
-    void (*set_rotation)(CharRef, Ang16);
-    void (*SetPedState2)(CharRef, int32_t);
-    void (*DrownPed)(CharRef);
+    void (*SetSpriteNum)(CharPtr, int32_t);
+    void (*Set_F8_ped_state_1_433910)(CharPtr, int32_t);
+    void (*set_rotation)(CharPtr, Ang16);
+    void (*SetPedState2)(CharPtr, int32_t);
+    void (*DrownPed)(CharPtr);
 };
 
 // PoolBasic<Char, 400>
@@ -3994,7 +4033,7 @@ struct PoolBasic_Char_400Layout
 
 struct PoolBasic_Char_400Ops
 {
-    int32_t (*PortFree)(PoolBasic_Char_400Ref, int32_t);
+    int32_t (*PortFree)(PoolBasic_Char_400Ptr, int32_t);
 };
 
 // CharPool
@@ -4006,7 +4045,7 @@ struct CharPoolLayout
 
 struct CharPoolOps
 {
-    void (*DeAllocate)(CharPoolRef, CharRef);
+    void (*DeAllocate)(CharPoolPtr, CharPtr);
 };
 
 // CollisionSoundQueue
@@ -4018,7 +4057,7 @@ struct CollisionSoundQueueLayout
 
 struct CollisionSoundQueueOps
 {
-    void (*Reset)(CollisionSoundQueueRef);
+    void (*Reset)(CollisionSoundQueuePtr);
 };
 
 // CrimeReportQueue
@@ -4082,7 +4121,7 @@ struct ExplosionLayout
 
 struct ExplosionOps
 {
-    bool (*IsFireType)(ExplosionRef);
+    bool (*IsFireType)(ExplosionPtr);
 };
 
 // ExplosionPool
@@ -4134,15 +4173,15 @@ struct GameLayout
 
 struct GameOps
 {
-    int32_t (*GetExitType)(GameRef);
-    int32_t (*GetFrameDurationMs)(GameRef);
-    void (*ExitGameNoBonus)(GameRef, int32_t, int32_t);
-    void (*SetScreenSize)(GameRef, uint32_t, uint32_t);
-    void (*UpdateAllPlayersControls)(GameRef);
-    void (*UpdateGame)(GameRef);
-    PlayerRef (*GetFirstPlayerWithoutPed)(GameRef);
-    PlayerRef (*IterateFirstPlayer)(GameRef);
-    PlayerRef (*IterateNextPlayer)(GameRef);
+    int32_t (*GetExitType)(GamePtr);
+    int32_t (*GetFrameDurationMs)(GamePtr);
+    void (*ExitGameNoBonus)(GamePtr, int32_t, int32_t);
+    void (*SetScreenSize)(GamePtr, uint32_t, uint32_t);
+    void (*UpdateAllPlayersControls)(GamePtr);
+    void (*UpdateGame)(GamePtr);
+    PlayerPtr (*GetFirstPlayerWithoutPed)(GamePtr);
+    PlayerPtr (*IterateFirstPlayer)(GamePtr);
+    PlayerPtr (*IterateNextPlayer)(GamePtr);
 };
 
 // GameSession
@@ -4155,12 +4194,12 @@ struct GameSessionLayout
 
 struct GameSessionOps
 {
-    char* (*SetMapName)(GameSessionRef, char*);
-    char* (*SetStyleName)(GameSessionRef, char*);
-    char* (*SetScriptName)(GameSessionRef, char*);
-    char* (*GetStyleName)(GameSessionRef);
-    uint8_t (*GetMultiplayerGamemode)(GameSessionRef);
-    void (*SetPlayerName)(GameSessionRef, uint16_t, wchar_t*);
+    char* (*SetMapName)(GameSessionPtr, char*);
+    char* (*SetStyleName)(GameSessionPtr, char*);
+    char* (*SetScriptName)(GameSessionPtr, char*);
+    char* (*GetStyleName)(GameSessionPtr);
+    uint8_t (*GetMultiplayerGamemode)(GameSessionPtr);
+    void (*SetPlayerName)(GameSessionPtr, uint16_t, wchar_t*);
 };
 
 // Gang
@@ -4197,6 +4236,29 @@ struct GridCellOps
 {
 };
 
+// PoolBasic<GridCell, 6000>
+struct PoolBasic_GridCell_6000Layout
+{
+    uint32_t size;
+    uint32_t mpHead;
+    uint32_t mPool;
+};
+
+struct PoolBasic_GridCell_6000Ops
+{
+    int32_t (*PortFree)(PoolBasic_GridCell_6000Ptr, int32_t);
+};
+
+// GridCell_Pool
+struct GridCell_PoolLayout
+{
+    uint32_t size;
+};
+
+struct GridCell_PoolOps
+{
+};
+
 // GridSpriteLink
 struct GridSpriteLinkLayout
 {
@@ -4206,6 +4268,29 @@ struct GridSpriteLinkLayout
 };
 
 struct GridSpriteLinkOps
+{
+};
+
+// PoolBasic<GridSpriteLink, 4096>
+struct PoolBasic_GridSpriteLink_4096Layout
+{
+    uint32_t size;
+    uint32_t mpHead;
+    uint32_t mPool;
+};
+
+struct PoolBasic_GridSpriteLink_4096Ops
+{
+    int32_t (*PortFree)(PoolBasic_GridSpriteLink_4096Ptr, int32_t);
+};
+
+// GridSpriteLink_Pool
+struct GridSpriteLink_PoolLayout
+{
+    uint32_t size;
+};
+
+struct GridSpriteLink_PoolOps
 {
 };
 
@@ -4242,7 +4327,7 @@ struct Hud_ArrowLayout
 
 struct Hud_ArrowOps
 {
-    void (*SetPlayerArrowColour)(Hud_ArrowRef, PedRef);
+    void (*SetPlayerArrowColour)(Hud_ArrowPtr, PedPtr);
 };
 
 // Hud_Arrow_7C_Array
@@ -4254,7 +4339,7 @@ struct Hud_Arrow_7C_ArrayLayout
 
 struct Hud_Arrow_7C_ArrayOps
 {
-    void (*CreatePlayerArrows)(Hud_Arrow_7C_ArrayRef);
+    void (*CreatePlayerArrows)(Hud_Arrow_7C_ArrayPtr);
 };
 
 // Hud_MpMessage
@@ -4265,7 +4350,7 @@ struct Hud_MpMessageLayout
 
 struct Hud_MpMessageOps
 {
-    void (*AnnounceKill)(Hud_MpMessageRef, PlayerRef, PlayerRef);
+    void (*AnnounceKill)(Hud_MpMessagePtr, PlayerPtr, PlayerPtr);
 };
 
 // Hud
@@ -4277,6 +4362,16 @@ struct HudLayout
 };
 
 struct HudOps
+{
+};
+
+// Light
+struct LightLayout
+{
+    uint32_t size;
+};
+
+struct LightOps
 {
 };
 
@@ -4303,15 +4398,15 @@ struct Map_0x370Layout
 
 struct Map_0x370Ops
 {
-    gmp_map_zone* (*GetNextZoneOfTypeRoundRobin)(Map_0x370Ref, uint8_t);
-    gmp_map_zone* (*GetZone)(Map_0x370Ref, uint16_t);
-    gmp_block_info* (*GetBlock)(Map_0x370Ref, int32_t, int32_t, int32_t);
-    gmp_block_info* (*FindHighestBlockForCoord)(Map_0x370Ref, int32_t, int32_t, int32_t*);
-    Fix16 (*FindGroundZForCoord)(Map_0x370Ref, Fix16, Fix16);
-    gmp_block_info* (*FindRailwayAtCoord)(Map_0x370Ref, int32_t, int32_t, int32_t&);
-    void (*SnapZToRailway)(Map_0x370Ref, Fix16, Fix16, Fix16*, bool, bool);
-    int32_t (*AdvanceAlongRailway)(Map_0x370Ref, Fix16*, Fix16*, Fix16*, Fix16);
-    int32_t (*AdvanceAlongRailwayChecked)(Map_0x370Ref, Fix16*, Fix16*, Fix16*, Fix16);
+    gmp_map_zone* (*GetNextZoneOfTypeRoundRobin)(Map_0x370Ptr, uint8_t);
+    gmp_map_zone* (*GetZone)(Map_0x370Ptr, uint16_t);
+    gmp_block_info* (*GetBlock)(Map_0x370Ptr, int32_t, int32_t, int32_t);
+    gmp_block_info* (*FindHighestBlockForCoord)(Map_0x370Ptr, int32_t, int32_t, int32_t*);
+    Fix16 (*FindGroundZForCoord)(Map_0x370Ptr, Fix16, Fix16);
+    gmp_block_info* (*FindRailwayAtCoord)(Map_0x370Ptr, int32_t, int32_t, int32_t&);
+    void (*SnapZToRailway)(Map_0x370Ptr, Fix16, Fix16, Fix16*, bool, bool);
+    int32_t (*AdvanceAlongRailway)(Map_0x370Ptr, Fix16*, Fix16*, Fix16*, Fix16);
+    int32_t (*AdvanceAlongRailwayChecked)(Map_0x370Ptr, Fix16*, Fix16*, Fix16*, Fix16);
 };
 
 // Network_Game_Session
@@ -4385,6 +4480,7 @@ struct Object_TAnyOps
 struct ObjectLayout
 {
     uint32_t size;
+    uint32_t mpNext;
     uint32_t mSprite;
     uint32_t mDefinition;
     uint32_t mpAny;
@@ -4401,15 +4497,15 @@ struct ObjectLayout
 
 struct ObjectOps
 {
-    bool (*PoolUpdate)(ObjectRef);
-    void (*AssignToBucket)(ObjectRef);
-    void (*RemoveFromCollisionBuckets)(ObjectRef);
-    void (*SetDamageOwner)(ObjectRef, uint8_t);
-    void (*RequestRemoval)(ObjectRef);
-    void (*Dealloc)(ObjectRef);
-    bool (*IsFireExplosion)(ObjectRef);
-    void (*SetO8Timer)(ObjectRef, int16_t);
-    bool (*IsPickup)(ObjectRef);
+    bool (*PoolUpdate)(ObjectPtr);
+    void (*AssignToBucket)(ObjectPtr);
+    void (*RemoveFromCollisionBuckets)(ObjectPtr);
+    void (*SetDamageOwner)(ObjectPtr, uint8_t);
+    void (*RequestRemoval)(ObjectPtr);
+    void (*Dealloc)(ObjectPtr);
+    bool (*IsFireExplosion)(ObjectPtr);
+    void (*SetO8Timer)(ObjectPtr, int16_t);
+    bool (*IsPickup)(ObjectPtr);
 };
 
 // ObjectDefinition
@@ -4441,6 +4537,7 @@ struct Object_3CLayout
     uint32_t size;
     uint32_t mAttachedSprites;
     uint32_t mAngle;
+    uint32_t mpNext;
     uint32_t mSpeed;
     uint32_t mZSpeed;
     uint32_t mSavedSpeed;
@@ -4456,6 +4553,29 @@ struct Object_3COps
 {
 };
 
+// PoolBasic<Object_3C, 385>
+struct PoolBasic_Object_3C_385Layout
+{
+    uint32_t size;
+    uint32_t mpHead;
+    uint32_t mPool;
+};
+
+struct PoolBasic_Object_3C_385Ops
+{
+    int32_t (*PortFree)(PoolBasic_Object_3C_385Ptr, int32_t);
+};
+
+// Object_3C_Pool
+struct Object_3C_PoolLayout
+{
+    uint32_t size;
+};
+
+struct Object_3C_PoolOps
+{
+};
+
 // Object_5C
 struct Object_5CLayout
 {
@@ -4464,21 +4584,45 @@ struct Object_5CLayout
 
 struct Object_5COps
 {
-    ObjectRef (*NewPhysicsObj)(Object_5CRef, int32_t, Fix16, Fix16, Fix16, Ang16);
-    ObjectRef (*NewLight)(Object_5CRef, Fix16, Fix16, Fix16, int32_t, Fix16, uint8_t);
-    uint8_t (*SetPendingDamageOwner)(Object_5CRef, uint8_t);
-    ObjectRef (*NewMovingObj)(Object_5CRef, int32_t, Fix16, Fix16, Fix16, Ang16, Ang16, Fix16, Fix16, Fix16);
-    ObjectRef (*CreateExplosion)(Object_5CRef, Fix16, Fix16, Fix16, Ang16, int32_t, int32_t);
+    ObjectPtr (*NewPhysicsObj)(Object_5CPtr, int32_t, Fix16, Fix16, Fix16, Ang16);
+    ObjectPtr (*NewLight)(Object_5CPtr, Fix16, Fix16, Fix16, int32_t, Fix16, uint8_t);
+    uint8_t (*SetPendingDamageOwner)(Object_5CPtr, uint8_t);
+    ObjectPtr (*NewMovingObj)(Object_5CPtr, int32_t, Fix16, Fix16, Fix16, Ang16, Ang16, Fix16, Fix16, Fix16);
+    ObjectPtr (*CreateExplosion)(Object_5CPtr, Fix16, Fix16, Fix16, Ang16, int32_t, int32_t);
 };
 
 // Object_8
 struct Object_8Layout
 {
     uint32_t size;
+    uint32_t mpNext;
     uint32_t mTimer;
 };
 
 struct Object_8Ops
+{
+};
+
+// PoolBasic<Object_8, 1101>
+struct PoolBasic_Object_8_1101Layout
+{
+    uint32_t size;
+    uint32_t mpHead;
+    uint32_t mPool;
+};
+
+struct PoolBasic_Object_8_1101Ops
+{
+    int32_t (*PortFree)(PoolBasic_Object_8_1101Ptr, int32_t);
+};
+
+// Object_8_Pool
+struct Object_8_PoolLayout
+{
+    uint32_t size;
+};
+
+struct Object_8_PoolOps
 {
 };
 
@@ -4490,7 +4634,7 @@ struct ParticleManagerLayout
 
 struct ParticleManagerOps
 {
-    void (*SpawnBlood)(ParticleManagerRef, Fix16, Fix16, Fix16);
+    void (*SpawnBlood)(ParticleManagerPtr, Fix16, Fix16, Fix16);
 };
 
 // Particle_4C
@@ -4604,55 +4748,55 @@ struct PedLayout
 
 struct PedOps
 {
-    void (*set_enter_car_as_passenger)(PedRef, int32_t);
-    void (*set_target_car_door)(PedRef, uint8_t);
-    bool (*IsLawEnforcement)(PedRef);
-    void (*SetPlayer)(PedRef, PlayerRef, bool);
-    void (*TeleportToCoord)(PedRef, Fix16, Fix16);
-    void (*SetOnFire)(PedRef);
-    void (*PutOutFire)(PedRef);
-    void (*SetInvisible)(PedRef);
-    void (*SetVisible)(PedRef);
-    void (*SetInvulnerable)(PedRef);
-    void (*ClearInvulnerable)(PedRef);
-    void (*RespawnPed)(PedRef, gmp_map_zone*);
-    void (*ResetForPlayerRespawn)(PedRef);
-    void (*ChangeNextPedState1)(PedRef, int32_t);
-    void (*ChangeNextPedState2)(PedRef, int32_t);
-    void (*CancelEnterCarObjective)(PedRef);
-    void (*EnterCarAsPassenger)(PedRef, CarRef);
-    bool (*AllocCharB4)(PedRef, Fix16, Fix16, Fix16);
-    void (*Deallocate)(PedRef);
-    void (*RemovePedWeapons)(PedRef);
-    void (*RemoveSecondaryWeapon)(PedRef);
-    void (*SetObjective)(PedRef, int32_t, int16_t);
-    void (*SetObjective2)(PedRef, int32_t, int16_t);
-    SpriteRef (*GetSprite)(PedRef);
-    void (*ForceWeapon)(PedRef, int32_t);
-    void (*GiveWeapon)(PedRef, int32_t);
-    void (*Kill)(PedRef);
-    void (*StartPedWalking)(PedRef, Fix16, Fix16, Fix16);
-    void (*SetElectrofingers)(PedRef);
-    void (*ClearElectrofingers)(PedRef);
-    bool (*IsActive)(PedRef);
-    void (*reset_ped_group)(PedRef);
-    void (*SetTargetObjectiveCar)(PedRef, CarRef);
-    void (*SetPedType)(PedRef, int32_t);
-    Fix16 (*get_cam_x)(PedRef);
-    Fix16 (*get_cam_y)(PedRef);
-    Fix16 (*get_cam_z)(PedRef);
-    CarRef (*get_car)(PedRef);
-    void (*SetStateInitPending)(PedRef);
-    int8_t (*get_remap)(PedRef);
-    int32_t (*TakeVoiceEvent)(PedRef);
-    void (*SetVoiceEventIfNotOnFire)(PedRef, int32_t);
-    void (*set_health)(PedRef, int16_t);
-    void (*set_occupation)(PedRef, int32_t);
-    void (*SetRemap)(PedRef, const uint8_t&);
-    void (*SetRotation)(PedRef, Ang16);
-    bool (*IsOnFire)(PedRef);
-    int32_t (*get_objective)(PedRef);
-    bool (*isDead)(PedRef);
+    void (*set_enter_car_as_passenger)(PedPtr, int32_t);
+    void (*set_target_car_door)(PedPtr, uint8_t);
+    bool (*IsLawEnforcement)(PedPtr);
+    void (*SetPlayer)(PedPtr, PlayerPtr, bool);
+    void (*TeleportToCoord)(PedPtr, Fix16, Fix16);
+    void (*SetOnFire)(PedPtr);
+    void (*PutOutFire)(PedPtr);
+    void (*SetInvisible)(PedPtr);
+    void (*SetVisible)(PedPtr);
+    void (*SetInvulnerable)(PedPtr);
+    void (*ClearInvulnerable)(PedPtr);
+    void (*RespawnPed)(PedPtr, gmp_map_zone*);
+    void (*ResetForPlayerRespawn)(PedPtr);
+    void (*ChangeNextPedState1)(PedPtr, int32_t);
+    void (*ChangeNextPedState2)(PedPtr, int32_t);
+    void (*CancelEnterCarObjective)(PedPtr);
+    void (*EnterCarAsPassenger)(PedPtr, CarPtr);
+    bool (*AllocCharB4)(PedPtr, Fix16, Fix16, Fix16);
+    void (*Deallocate)(PedPtr);
+    void (*RemovePedWeapons)(PedPtr);
+    void (*RemoveSecondaryWeapon)(PedPtr);
+    void (*SetObjective)(PedPtr, int32_t, int16_t);
+    void (*SetObjective2)(PedPtr, int32_t, int16_t);
+    SpritePtr (*GetSprite)(PedPtr);
+    void (*ForceWeapon)(PedPtr, int32_t);
+    void (*GiveWeapon)(PedPtr, int32_t);
+    void (*Kill)(PedPtr);
+    void (*StartPedWalking)(PedPtr, Fix16, Fix16, Fix16);
+    void (*SetElectrofingers)(PedPtr);
+    void (*ClearElectrofingers)(PedPtr);
+    bool (*IsActive)(PedPtr);
+    void (*reset_ped_group)(PedPtr);
+    void (*SetTargetObjectiveCar)(PedPtr, CarPtr);
+    void (*SetPedType)(PedPtr, int32_t);
+    Fix16 (*get_cam_x)(PedPtr);
+    Fix16 (*get_cam_y)(PedPtr);
+    Fix16 (*get_cam_z)(PedPtr);
+    CarPtr (*get_car)(PedPtr);
+    void (*SetStateInitPending)(PedPtr);
+    int8_t (*get_remap)(PedPtr);
+    int32_t (*TakeVoiceEvent)(PedPtr);
+    void (*SetVoiceEventIfNotOnFire)(PedPtr, int32_t);
+    void (*set_health)(PedPtr, int16_t);
+    void (*set_occupation)(PedPtr, int32_t);
+    void (*SetRemap)(PedPtr, const uint8_t&);
+    void (*SetRotation)(PedPtr, Ang16);
+    bool (*IsOnFire)(PedPtr);
+    int32_t (*get_objective)(PedPtr);
+    bool (*isDead)(PedPtr);
 };
 
 // PedGroup
@@ -4668,10 +4812,10 @@ struct PedGroupLayout
 
 struct PedGroupOps
 {
-    void (*RemovePed)(PedGroupRef, PedRef);
-    void (*add_ped_leader)(PedGroupRef, PedRef);
-    void (*add_ped_to_list)(PedGroupRef, PedRef, uint8_t);
-    PedGroupRef (*New)();
+    void (*RemovePed)(PedGroupPtr, PedPtr);
+    void (*add_ped_leader)(PedGroupPtr, PedPtr);
+    void (*add_ped_to_list)(PedGroupPtr, PedPtr, uint8_t);
+    PedGroupPtr (*New)();
 };
 
 // PedListNode
@@ -4695,9 +4839,9 @@ struct PedManagerLayout
 
 struct PedManagerOps
 {
-    PedRef (*SpawnPedAt)(PedManagerRef, Fix16, Fix16, Fix16, uint8_t, Ang16);
-    PedRef (*SpawnDriver)(PedManagerRef, CarRef);
-    PedRef (*PedById)(PedManagerRef, int32_t);
+    PedPtr (*SpawnPedAt)(PedManagerPtr, Fix16, Fix16, Fix16, uint8_t, Ang16);
+    PedPtr (*SpawnDriver)(PedManagerPtr, CarPtr);
+    PedPtr (*PedById)(PedManagerPtr, int32_t);
 };
 
 // Pool<Ped, 200>
@@ -4712,10 +4856,10 @@ struct Pool_Ped_200Layout
 
 struct Pool_Ped_200Ops
 {
-    PedRef (*GetFirstUsed)(Pool_Ped_200Ref);
-    int32_t (*PortFree)(Pool_Ped_200Ref, int32_t);
-    void (*DeAllocate)(Pool_Ped_200Ref, PedRef);
-    PedRef (*FindAndDeAllocate)(Pool_Ped_200Ref, PedRef);
+    PedPtr (*GetFirstUsed)(Pool_Ped_200Ptr);
+    int32_t (*PortFree)(Pool_Ped_200Ptr, int32_t);
+    void (*DeAllocate)(Pool_Ped_200Ptr, PedPtr);
+    PedPtr (*FindAndDeAllocate)(Pool_Ped_200Ptr, PedPtr);
 };
 
 // PedPool
@@ -4737,8 +4881,8 @@ struct PedRefTableLayout
 
 struct PedRefTableOps
 {
-    uint8_t (*AllocForPed)(PedRefTableRef, int32_t);
-    int32_t (*GetPedId)(PedRefTableRef, uint8_t);
+    uint8_t (*AllocForPed)(PedRefTablePtr, int32_t);
+    int32_t (*GetPedId)(PedRefTablePtr, uint8_t);
 };
 
 // RollingDigitCounter
@@ -4750,7 +4894,7 @@ struct RollingDigitCounterLayout
 
 struct RollingDigitCounterOps
 {
-    void (*SetValueClamped)(RollingDigitCounterRef, int32_t);
+    void (*SetValueClamped)(RollingDigitCounterPtr, int32_t);
 };
 
 // PlayerScoreTracker
@@ -4764,7 +4908,7 @@ struct PlayerScoreTrackerLayout
 
 struct PlayerScoreTrackerOps
 {
-    void (*SetMoney)(PlayerScoreTrackerRef, int32_t);
+    void (*SetMoney)(PlayerScoreTrackerPtr, int32_t);
 };
 
 // Player
@@ -4810,24 +4954,24 @@ struct PlayerLayout
 
 struct PlayerOps
 {
-    void (*set_in_use)(PlayerRef, bool);
-    void (*SetDeathType)(PlayerRef, int32_t);
-    void (*ClearKFWeapon)(PlayerRef);
-    WeaponRef (*GetCurrPlayerWeapon)(PlayerRef);
-    bool (*AddWeaponWithAmmo)(PlayerRef, int32_t, uint8_t);
-    void (*ClearCarWeapons)(PlayerRef);
-    void (*UnloadCarWeapons)(PlayerRef);
-    void (*RemovePlayerWeapons)(PlayerRef);
-    void (*ClearPowerUps)(PlayerRef);
-    void (*ClearPowerUpsExceptJailCard)(PlayerRef);
-    bool (*CollectPowerUp)(PlayerRef, int32_t);
-    void (*InitPlayerPed)(PlayerRef, PedRef);
-    void (*SetInputs)(PlayerRef, uint32_t);
-    void (*Disconnect)(PlayerRef);
-    CarRef (*GetPlayerCar)(PlayerRef);
-    bool (*IsUser)(PlayerRef);
-    bool (*IsWaitingToRespawn)(PlayerRef, PedRef);
-    uint8_t (*get_idx)(PlayerRef);
+    void (*set_in_use)(PlayerPtr, bool);
+    void (*SetDeathType)(PlayerPtr, int32_t);
+    void (*ClearKFWeapon)(PlayerPtr);
+    WeaponPtr (*GetCurrPlayerWeapon)(PlayerPtr);
+    bool (*AddWeaponWithAmmo)(PlayerPtr, int32_t, uint8_t);
+    void (*ClearCarWeapons)(PlayerPtr);
+    void (*UnloadCarWeapons)(PlayerPtr);
+    void (*RemovePlayerWeapons)(PlayerPtr);
+    void (*ClearPowerUps)(PlayerPtr);
+    void (*ClearPowerUpsExceptJailCard)(PlayerPtr);
+    bool (*CollectPowerUp)(PlayerPtr, int32_t);
+    void (*InitPlayerPed)(PlayerPtr, PedPtr);
+    void (*SetInputs)(PlayerPtr, uint32_t);
+    void (*Disconnect)(PlayerPtr);
+    CarPtr (*GetPlayerCar)(PlayerPtr);
+    bool (*IsUser)(PlayerPtr);
+    bool (*IsWaitingToRespawn)(PlayerPtr, PedPtr);
+    uint8_t (*get_idx)(PlayerPtr);
 };
 
 // PolicePursuitTarget
@@ -4862,6 +5006,42 @@ struct PoliceOps
 {
 };
 
+// Pool<Object, 3825>
+struct Pool_Object_3825Layout
+{
+    uint32_t size;
+    uint32_t mpStart;
+    uint32_t mpPrev;
+    uint32_t mPool;
+    uint32_t field_X_count;
+};
+
+struct Pool_Object_3825Ops
+{
+    ObjectPtr (*GetFirstUsed)(Pool_Object_3825Ptr);
+    int32_t (*PortFree)(Pool_Object_3825Ptr, int32_t);
+    void (*DeAllocate)(Pool_Object_3825Ptr, ObjectPtr);
+    ObjectPtr (*FindAndDeAllocate)(Pool_Object_3825Ptr, ObjectPtr);
+};
+
+// Pool<Particle_4C, 500>
+struct Pool_Particle_4C_500Layout
+{
+    uint32_t size;
+    uint32_t mpStart;
+    uint32_t mpPrev;
+    uint32_t mPool;
+    uint32_t field_X_count;
+};
+
+struct Pool_Particle_4C_500Ops
+{
+    Particle_4CPtr (*GetFirstUsed)(Pool_Particle_4C_500Ptr);
+    int32_t (*PortFree)(Pool_Particle_4C_500Ptr, int32_t);
+    void (*DeAllocate)(Pool_Particle_4C_500Ptr, Particle_4CPtr);
+    Particle_4CPtr (*FindAndDeAllocate)(Pool_Particle_4C_500Ptr, Particle_4CPtr);
+};
+
 // ScriptThread
 struct ScriptThreadLayout
 {
@@ -4888,10 +5068,10 @@ struct Pool_ScriptThread_8Layout
 
 struct Pool_ScriptThread_8Ops
 {
-    ScriptThreadRef (*GetFirstUsed)(Pool_ScriptThread_8Ref);
-    int32_t (*PortFree)(Pool_ScriptThread_8Ref, int32_t);
-    void (*DeAllocate)(Pool_ScriptThread_8Ref, ScriptThreadRef);
-    ScriptThreadRef (*FindAndDeAllocate)(Pool_ScriptThread_8Ref, ScriptThreadRef);
+    ScriptThreadPtr (*GetFirstUsed)(Pool_ScriptThread_8Ptr);
+    int32_t (*PortFree)(Pool_ScriptThread_8Ptr, int32_t);
+    void (*DeAllocate)(Pool_ScriptThread_8Ptr, ScriptThreadPtr);
+    ScriptThreadPtr (*FindAndDeAllocate)(Pool_ScriptThread_8Ptr, ScriptThreadPtr);
 };
 
 // Weapon
@@ -4909,8 +5089,8 @@ struct WeaponLayout
 
 struct WeaponOps
 {
-    void (*set_pPed)(WeaponRef, PedRef);
-    bool (*TakeShotFired)(WeaponRef);
+    void (*set_pPed)(WeaponPtr, PedPtr);
+    bool (*TakeShotFired)(WeaponPtr);
 };
 
 // Pool<Weapon, 255>
@@ -4925,10 +5105,10 @@ struct Pool_Weapon_255Layout
 
 struct Pool_Weapon_255Ops
 {
-    WeaponRef (*GetFirstUsed)(Pool_Weapon_255Ref);
-    int32_t (*PortFree)(Pool_Weapon_255Ref, int32_t);
-    void (*DeAllocate)(Pool_Weapon_255Ref, WeaponRef);
-    WeaponRef (*FindAndDeAllocate)(Pool_Weapon_255Ref, WeaponRef);
+    WeaponPtr (*GetFirstUsed)(Pool_Weapon_255Ptr);
+    int32_t (*PortFree)(Pool_Weapon_255Ptr, int32_t);
+    void (*DeAllocate)(Pool_Weapon_255Ptr, WeaponPtr);
+    WeaponPtr (*FindAndDeAllocate)(Pool_Weapon_255Ptr, WeaponPtr);
 };
 
 // Sprite
@@ -4944,24 +5124,29 @@ struct SpriteLayout
     uint32_t mDrawLayer;
     uint32_t mSpriteTypeEnum;
     uint32_t mPaletteType;
+    uint32_t mCarBcPtr;
+    uint32_t mCharB4Ptr;
+    uint32_t mObject2CPtr;
+    uint32_t mpNext;
+    uint32_t mpCollisionShape;
 };
 
 struct SpriteOps
 {
-    int16_t (*get_remap)(SpriteRef);
-    void (*SetRemap)(SpriteRef, int16_t);
-    void (*ResolveCollisionWithCarPedOrObject)(SpriteRef);
-    void (*AttachSprite)(SpriteRef, SpriteRef, Fix16, Fix16, Ang16);
-    void (*SetPaletteSprites)(SpriteRef);
-    int32_t (*GetType)(SpriteRef);
-    CarRef (*AsCar)(SpriteRef);
-    CharRef (*AsCharB4)(SpriteRef);
-    bool (*IsObject2CType)(SpriteRef);
-    ObjectRef (*AsObject2C)(SpriteRef);
-    void (*set_ang_lazy)(SpriteRef, Ang16);
-    void (*set_xyz_lazy)(SpriteRef, Fix16, Fix16, Fix16);
-    void (*set_z_lazy)(SpriteRef, Fix16);
-    void (*SetDrawLayer)(SpriteRef, int32_t);
+    int16_t (*get_remap)(SpritePtr);
+    void (*SetRemap)(SpritePtr, int16_t);
+    void (*ResolveCollisionWithCarPedOrObject)(SpritePtr);
+    void (*AttachSprite)(SpritePtr, SpritePtr, Fix16, Fix16, Ang16);
+    void (*SetPaletteSprites)(SpritePtr);
+    int32_t (*GetType)(SpritePtr);
+    CarPtr (*AsCar)(SpritePtr);
+    CharPtr (*AsCharB4)(SpritePtr);
+    bool (*IsObject2CType)(SpritePtr);
+    ObjectPtr (*AsObject2C)(SpritePtr);
+    void (*set_ang_lazy)(SpritePtr, Ang16);
+    void (*set_xyz_lazy)(SpritePtr, Fix16, Fix16, Fix16);
+    void (*set_z_lazy)(SpritePtr, Fix16);
+    void (*SetDrawLayer)(SpritePtr, int32_t);
 };
 
 // PoolBasic<Sprite, 5031>
@@ -4974,13 +5159,14 @@ struct PoolBasic_Sprite_5031Layout
 
 struct PoolBasic_Sprite_5031Ops
 {
-    int32_t (*PortFree)(PoolBasic_Sprite_5031Ref, int32_t);
+    int32_t (*PortFree)(PoolBasic_Sprite_5031Ptr, int32_t);
 };
 
 // SpriteShape
 struct SpriteShapeLayout
 {
     uint32_t size;
+    uint32_t mpNext;
 };
 
 struct SpriteShapeOps
@@ -4997,13 +5183,14 @@ struct PoolBasic_SpriteShape_5031Layout
 
 struct PoolBasic_SpriteShape_5031Ops
 {
-    int32_t (*PortFree)(PoolBasic_SpriteShape_5031Ref, int32_t);
+    int32_t (*PortFree)(PoolBasic_SpriteShape_5031Ptr, int32_t);
 };
 
 // Trailer
 struct TrailerLayout
 {
     uint32_t size;
+    uint32_t mpNext;
     uint32_t mTruckCab;
     uint32_t mTrailerCar;
 };
@@ -5022,7 +5209,7 @@ struct PoolBasic_Trailer_10Layout
 
 struct PoolBasic_Trailer_10Ops
 {
-    int32_t (*PortFree)(PoolBasic_Trailer_10Ref, int32_t);
+    int32_t (*PortFree)(PoolBasic_Trailer_10Ptr, int32_t);
 };
 
 // TrainStation
@@ -5059,8 +5246,8 @@ struct TrainLayout
 
 struct TrainOps
 {
-    void (*ReassignTrainHead)(TrainRef);
-    void (*DecrementState)(TrainRef);
+    void (*ReassignTrainHead)(TrainPtr);
+    void (*DecrementState)(TrainPtr);
 };
 
 // PublicTransport
@@ -5073,8 +5260,8 @@ struct PublicTransportLayout
 
 struct PublicTransportOps
 {
-    bool (*GetTrainSpeed)(PublicTransportRef, CarRef, Fix16*);
-    TrainRef (*GetTrainFromCarExcludingLeadCar)(PublicTransportRef, CarRef);
+    bool (*GetTrainSpeed)(PublicTransportPtr, CarPtr, Fix16*);
+    TrainPtr (*GetTrainFromCarExcludingLeadCar)(PublicTransportPtr, CarPtr);
 };
 
 // STexture
@@ -5095,7 +5282,7 @@ struct ScriptManagerLayout
 
 struct ScriptManagerOps
 {
-    SCR_CMD_HEADER* (*GetBasePointer)(ScriptManagerRef, uint16_t);
+    SCR_CMD_HEADER* (*GetBasePointer)(ScriptManagerPtr, uint16_t);
 };
 
 // ScriptThreadPool
@@ -5109,6 +5296,16 @@ struct ScriptThreadPoolOps
 {
 };
 
+// SoundPosEntry
+struct SoundPosEntryLayout
+{
+    uint32_t size;
+};
+
+struct SoundPosEntryOps
+{
+};
+
 // SpriteGrid
 struct SpriteGridLayout
 {
@@ -5117,11 +5314,11 @@ struct SpriteGridLayout
 
 struct SpriteGridOps
 {
-    GridSpriteLinkRef (*GetCollideListAt)(SpriteGridRef, int32_t, int32_t);
-    void (*AddToSingleBucket)(SpriteGridRef, SpriteRef);
-    void (*Remove)(SpriteGridRef, SpriteRef);
-    void (*AddToRegionBuckets)(SpriteGridRef, SpriteRef);
-    void (*RemoveFromRegionBuckets)(SpriteGridRef, SpriteRef);
+    GridSpriteLinkPtr (*GetCollideListAt)(SpriteGridPtr, int32_t, int32_t);
+    void (*AddToSingleBucket)(SpriteGridPtr, SpritePtr);
+    void (*Remove)(SpriteGridPtr, SpritePtr);
+    void (*AddToRegionBuckets)(SpriteGridPtr, SpritePtr);
+    void (*RemoveFromRegionBuckets)(SpriteGridPtr, SpritePtr);
 };
 
 // SpritePool
@@ -5144,7 +5341,7 @@ struct SpriteShapePoolLayout
 
 struct SpriteShapePoolOps
 {
-    void (*Remove)(SpriteShapePoolRef, SpriteShapeRef);
+    void (*Remove)(SpriteShapePoolPtr, SpriteShapePtr);
 };
 
 // TagGame
@@ -5158,10 +5355,10 @@ struct TagGameLayout
 
 struct TagGameOps
 {
-    void (*SetNewFugitive)(TagGameRef, PlayerRef);
-    void (*ExecuteGamemodeTick)(TagGameRef);
-    void (*UpdateFugitive)(TagGameRef, PlayerRef, PlayerRef);
-    bool (*IsTagGame)(TagGameRef);
+    void (*SetNewFugitive)(TagGamePtr, PlayerPtr);
+    void (*ExecuteGamemodeTick)(TagGamePtr);
+    void (*UpdateFugitive)(TagGamePtr, PlayerPtr, PlayerPtr);
+    bool (*IsTagGame)(TagGamePtr);
 };
 
 // TextTable
@@ -5172,7 +5369,7 @@ struct TextTableLayout
 
 struct TextTableOps
 {
-    wchar_t* (*Find)(TextTableRef, const char*);
+    wchar_t* (*Find)(TextTablePtr, const char*);
 };
 
 // TrafficLight
@@ -5183,7 +5380,7 @@ struct TrafficLightLayout
 
 struct TrafficLightOps
 {
-    void (*UpdateLightsFromPhase)(TrafficLightRef, uint8_t);
+    void (*UpdateLightsFromPhase)(TrafficLightPtr, uint8_t);
 };
 
 // TrafficLights
@@ -5219,8 +5416,8 @@ struct WeaponManagerLayout
 
 struct WeaponManagerOps
 {
-    WeaponRef (*find)(WeaponManagerRef, CarRef, int32_t);
-    bool (*add_car_weapon)(WeaponManagerRef, int32_t, uint8_t, CarRef);
+    WeaponPtr (*find)(WeaponManagerPtr, CarPtr, int32_t);
+    bool (*add_car_weapon)(WeaponManagerPtr, int32_t, uint8_t, CarPtr);
 };
 
 // WeaponPool
@@ -5242,8 +5439,8 @@ struct cSampleManagerLayout
 
 struct cSampleManagerOps
 {
-    int32_t (*GetSampleLength)(cSampleManagerRef, int32_t);
-    bool (*PortBankLoaded)(cSampleManagerRef);
+    int32_t (*GetSampleLength)(cSampleManagerPtr, int32_t);
+    bool (*PortBankLoaded)(cSampleManagerPtr);
 };
 
 // gmp_zone_list
@@ -5265,11 +5462,11 @@ struct gtx_0x106CLayout
 
 struct gtx_0x106COps
 {
-    bool (*IsRemappedWaterTile)(gtx_0x106CRef, uint16_t);
-    car_info* (*get_car_info_5AA3B0)(gtx_0x106CRef, uint8_t);
-    int16_t (*GetPaletteBaseOfType)(gtx_0x106CRef, int32_t);
-    bool (*does_car_exist)(gtx_0x106CRef, uint8_t);
-    car_info* (*get_car_info_4BF1F0)(gtx_0x106CRef, uint8_t);
+    bool (*IsRemappedWaterTile)(gtx_0x106CPtr, uint16_t);
+    car_info* (*get_car_info_5AA3B0)(gtx_0x106CPtr, uint8_t);
+    int16_t (*GetPaletteBaseOfType)(gtx_0x106CPtr, int32_t);
+    bool (*does_car_exist)(gtx_0x106CPtr, uint8_t);
+    car_info* (*get_car_info_4BF1F0)(gtx_0x106CPtr, uint8_t);
 };
 
 // rng
@@ -5281,7 +5478,7 @@ struct rngLayout
 
 struct rngOps
 {
-    int32_t (*get_cur_rng)(rngRef);
+    int32_t (*get_cur_rng)(rngPtr);
 };
 
 // root_sound
@@ -5292,8 +5489,8 @@ struct root_soundLayout
 
 struct root_soundOps
 {
-    SoundObject* (*DestroySoundObj)(root_soundRef, SoundObject*);
-    void (*PlayVoice)(root_soundRef, int32_t);
+    SoundObject* (*DestroySoundObj)(root_soundPtr, SoundObject*);
+    void (*PlayVoice)(root_soundPtr, int32_t);
 };
 
 // sound_0x68
@@ -5350,12 +5547,12 @@ struct sound_objLayout
 
 struct sound_objOps
 {
-    void (*ProcessType10_Vocals)(sound_objRef);
-    void (*IncrementAudioEntitiesAge)(sound_objRef);
-    void (*InterrogateAudioEntities)(sound_objRef);
-    void (*AddSampleToRequestedQueue)(sound_objRef);
-    void (*ClearRequestedQueue)(sound_objRef);
-    void (*GenerateIntegerRandomNumberTable)(sound_objRef);
+    void (*ProcessType10_Vocals)(sound_objPtr);
+    void (*IncrementAudioEntitiesAge)(sound_objPtr);
+    void (*InterrogateAudioEntities)(sound_objPtr);
+    void (*AddSampleToRequestedQueue)(sound_objPtr);
+    void (*ClearRequestedQueue)(sound_objPtr);
+    void (*GenerateIntegerRandomNumberTable)(sound_objPtr);
 };
 
 struct LayoutTable
@@ -5388,13 +5585,16 @@ struct LayoutTable
     GangLayout Gang;
     GangPoolLayout GangPool;
     GridCellLayout GridCell;
+    GridCell_PoolLayout GridCell_Pool;
     GridSpriteLinkLayout GridSpriteLink;
+    GridSpriteLink_PoolLayout GridSpriteLink_Pool;
     HudLayout Hud;
     Hud_ArrowLayout Hud_Arrow;
     Hud_ArrowGangInfoLayout Hud_ArrowGangInfo;
     Hud_ArrowTargetsLayout Hud_ArrowTargets;
     Hud_Arrow_7C_ArrayLayout Hud_Arrow_7C_Array;
     Hud_MpMessageLayout Hud_MpMessage;
+    LightLayout Light;
     MapRendererLayout MapRenderer;
     Map_0x370Layout Map_0x370;
     NetPlayLayout NetPlay;
@@ -5406,8 +5606,10 @@ struct LayoutTable
     ObjectDefinitionLayout ObjectDefinition;
     ObjectDefinitionsLayout ObjectDefinitions;
     Object_3CLayout Object_3C;
+    Object_3C_PoolLayout Object_3C_Pool;
     Object_5CLayout Object_5C;
     Object_8Layout Object_8;
+    Object_8_PoolLayout Object_8_Pool;
     ParticleManagerLayout ParticleManager;
     Particle_4CLayout Particle_4C;
     PedLayout Ped;
@@ -5422,10 +5624,16 @@ struct LayoutTable
     PoliceLayout Police;
     PolicePursuitTargetLayout PolicePursuitTarget;
     Pool_Car_306Layout Pool_Car_306;
+    Pool_Object_3825Layout Pool_Object_3825;
+    Pool_Particle_4C_500Layout Pool_Particle_4C_500;
     Pool_Ped_200Layout Pool_Ped_200;
     Pool_ScriptThread_8Layout Pool_ScriptThread_8;
     Pool_Weapon_255Layout Pool_Weapon_255;
     PoolBasic_Char_400Layout PoolBasic_Char_400;
+    PoolBasic_GridCell_6000Layout PoolBasic_GridCell_6000;
+    PoolBasic_GridSpriteLink_4096Layout PoolBasic_GridSpriteLink_4096;
+    PoolBasic_Object_3C_385Layout PoolBasic_Object_3C_385;
+    PoolBasic_Object_8_1101Layout PoolBasic_Object_8_1101;
     PoolBasic_Sprite_5031Layout PoolBasic_Sprite_5031;
     PoolBasic_SpriteShape_5031Layout PoolBasic_SpriteShape_5031;
     PoolBasic_Trailer_10Layout PoolBasic_Trailer_10;
@@ -5435,6 +5643,7 @@ struct LayoutTable
     ScriptManagerLayout ScriptManager;
     ScriptThreadLayout ScriptThread;
     ScriptThreadPoolLayout ScriptThreadPool;
+    SoundPosEntryLayout SoundPosEntry;
     SpriteLayout Sprite;
     SpriteGridLayout SpriteGrid;
     SpriteListLayout SpriteList;
@@ -5492,13 +5701,16 @@ struct OpsTable
     GangOps Gang;
     GangPoolOps GangPool;
     GridCellOps GridCell;
+    GridCell_PoolOps GridCell_Pool;
     GridSpriteLinkOps GridSpriteLink;
+    GridSpriteLink_PoolOps GridSpriteLink_Pool;
     HudOps Hud;
     Hud_ArrowOps Hud_Arrow;
     Hud_ArrowGangInfoOps Hud_ArrowGangInfo;
     Hud_ArrowTargetsOps Hud_ArrowTargets;
     Hud_Arrow_7C_ArrayOps Hud_Arrow_7C_Array;
     Hud_MpMessageOps Hud_MpMessage;
+    LightOps Light;
     MapRendererOps MapRenderer;
     Map_0x370Ops Map_0x370;
     NetPlayOps NetPlay;
@@ -5510,8 +5722,10 @@ struct OpsTable
     ObjectDefinitionOps ObjectDefinition;
     ObjectDefinitionsOps ObjectDefinitions;
     Object_3COps Object_3C;
+    Object_3C_PoolOps Object_3C_Pool;
     Object_5COps Object_5C;
     Object_8Ops Object_8;
+    Object_8_PoolOps Object_8_Pool;
     ParticleManagerOps ParticleManager;
     Particle_4COps Particle_4C;
     PedOps Ped;
@@ -5526,10 +5740,16 @@ struct OpsTable
     PoliceOps Police;
     PolicePursuitTargetOps PolicePursuitTarget;
     Pool_Car_306Ops Pool_Car_306;
+    Pool_Object_3825Ops Pool_Object_3825;
+    Pool_Particle_4C_500Ops Pool_Particle_4C_500;
     Pool_Ped_200Ops Pool_Ped_200;
     Pool_ScriptThread_8Ops Pool_ScriptThread_8;
     Pool_Weapon_255Ops Pool_Weapon_255;
     PoolBasic_Char_400Ops PoolBasic_Char_400;
+    PoolBasic_GridCell_6000Ops PoolBasic_GridCell_6000;
+    PoolBasic_GridSpriteLink_4096Ops PoolBasic_GridSpriteLink_4096;
+    PoolBasic_Object_3C_385Ops PoolBasic_Object_3C_385;
+    PoolBasic_Object_8_1101Ops PoolBasic_Object_8_1101;
     PoolBasic_Sprite_5031Ops PoolBasic_Sprite_5031;
     PoolBasic_SpriteShape_5031Ops PoolBasic_SpriteShape_5031;
     PoolBasic_Trailer_10Ops PoolBasic_Trailer_10;
@@ -5539,6 +5759,7 @@ struct OpsTable
     ScriptManagerOps ScriptManager;
     ScriptThreadOps ScriptThread;
     ScriptThreadPoolOps ScriptThreadPool;
+    SoundPosEntryOps SoundPosEntry;
     SpriteOps Sprite;
     SpriteGridOps SpriteGrid;
     SpriteListOps SpriteList;
@@ -5590,9 +5811,14 @@ struct GlobalTable
     void* gGameSession; // GameSession
     void* gGame_0x40; // Game *
     void* gGangPool_CA8; // GangPool *
+    void* gGridCell_Pool; // GridCell_Pool *
+    void* gGridSpriteLink_Pool; // GridSpriteLink_Pool *
     void* gGtx_0x106C; // gtx_0x106C *
     void* gHud_2B00; // Hud *
+    void* gLightGrid; // Light **
     void* gMap_0x370; // Map_0x370 *
+    void* gNetPlay; // NetPlay
+    void* gNumDummyChars; // u8
     void* gObj3C_live_count; // u32
     void* gObjectDefinitions; // ObjectDefinitions *
     void* gObject_2C_Pool; // TObjectPool *

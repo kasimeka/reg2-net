@@ -1,12 +1,10 @@
 // port/net engine: the statistics in the session's periodic log lines: pool use, the replicas, the drivers.
 #include "internal.hpp"
-#include "Source/Car.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Ped.hpp"
-#include "Source/sprite.hpp"
 #include <math.h>
 #include <set>
 #include <vector>
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -18,16 +16,16 @@ using net::Snapshot;
 void net::engine::PoolUse(int* pCars, int* pPeds, int* pChars)
 {
     *pCars = *pPeds = *pChars = 0;
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
         ++*pCars;
     }
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         ++*pPeds;
     }
-    *pChars = (int)(sizeof(gChar_B4_Pool->mPool.mPool) / sizeof(gChar_B4_Pool->mPool.mPool[0]));
-    for (Char* c = gChar_B4_Pool->mPool.mpHead; c; c = c->mpNext)
+    *pChars = (int)GTA2_COUNTOF(gChar_B4_Pool->mPool.mPool);
+    for (CharPtr c = gChar_B4_Pool->mPool.mpHead; c; c = c->mpNext)
     {
         --*pChars;
     }
@@ -35,9 +33,9 @@ void net::engine::PoolUse(int* pCars, int* pPeds, int* pChars)
 
 void net::engine::ShapeUse(int* pSprites, int* pShapes, int* pUnheld)
 {
-    const int n = (int)(sizeof(gSpritePool->mPool.mPool) / sizeof(gSpritePool->mPool.mPool[0]));
+    const int n = (int)GTA2_COUNTOF(gSpritePool->mPool.mPool);
     std::vector<char> free(n);
-    for (Sprite* s = gSpritePool->mPool.mpHead; s; s = s->mpNext)
+    for (SpritePtr s = gSpritePool->mPool.mpHead; s; s = s->mpNext)
     {
         free[s - gSpritePool->mPool.mPool] = 1;
     }
@@ -45,7 +43,7 @@ void net::engine::ShapeUse(int* pSprites, int* pShapes, int* pUnheld)
     *pSprites = 0;
     for (int i = 0; i < n; i++)
     {
-        const Sprite* s = &gSpritePool->mPool.mPool[i];
+        SpritePtr s = &gSpritePool->mPool.mPool[i];
         if (!free[i])
         {
             ++*pSprites;
@@ -58,23 +56,23 @@ void net::engine::ShapeUse(int* pSprites, int* pShapes, int* pUnheld)
 
 void net::engine::ReplicaStats(const Snapshot& snap, int* pCars, int* pPeds, float* pMaxDrift)
 {
-    std::set<Car*> liveCars;
-    std::set<Ped*> livePeds;
+    std::set<CarPtr> liveCars;
+    std::set<PedPtr> livePeds;
     LiveEntities(liveCars, livePeds);
     *pCars = (int)ReplicaCars().size();
     *pPeds = (int)ReplicaPeds().size();
     float drift = 0;
     for (const EntityState& e : snap.entities)
     {
-        Sprite* s = NULL;
+        SpritePtr s = NULL;
         if (e.type == kEntityCar)
         {
-            Car* c = ReplicaCar(e.id);
+            CarPtr c = ReplicaCar(e.id);
             s = c && liveCars.count(c) ? c->mCarSprite : NULL;
         }
         else if (e.type == kEntityPed)
         {
-            Ped* p = ReplicaPed(e.id);
+            PedPtr p = ReplicaPed(e.id);
             s = p && livePeds.count(p) ? CharSprite(p) : NULL;
         }
         if (s)
@@ -90,8 +88,8 @@ void net::engine::ReplicaStats(const Snapshot& snap, int* pCars, int* pPeds, flo
 void net::engine::DriverStats(const Snapshot& snap, int* pSent, int* pDriven, int* pSame)
 {
     *pSent = *pDriven = *pSame = 0;
-    std::set<Car*> liveCars;
-    std::set<Ped*> livePeds;
+    std::set<CarPtr> liveCars;
+    std::set<PedPtr> livePeds;
     LiveEntities(liveCars, livePeds);
     for (const EntityState& e : snap.entities)
     {
@@ -100,7 +98,7 @@ void net::engine::DriverStats(const Snapshot& snap, int* pSent, int* pDriven, in
             continue;
         }
         ++*pSent;
-        Car* car = RefCar(e.f[kPedCar]);
+        CarPtr car = RefCar(e.f[kPedCar]);
         if (car && liveCars.count(car) && car->mDriver)
         {
             ++*pDriven;
@@ -117,22 +115,22 @@ void net::engine::TrafficDriverStats(const Snapshot& snap, int* pSent, int* pSam
         if (e.type == kEntityCar && e.f[kCarDriver] == kDriverTraffic)
         {
             ++*pSent;
-            Car* car = ReplicaCar(e.id);
+            CarPtr car = ReplicaCar(e.id);
             *pSame += car && IsSpareDriver(car->mDriver);
         }
     }
 }
 
-void net::engine::LiveEntities(std::set<Car*>& cars, std::set<Ped*>& peds)
+void net::engine::LiveEntities(std::set<CarPtr>& cars, std::set<PedPtr>& peds)
 {
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
         cars.insert(c);
     }
-    std::vector<Car*> carriages; // a train's wagons aren't in the pool's list
+    std::vector<CarPtr> carriages; // a train's wagons aren't in the pool's list
     TrainCars(carriages);
     cars.insert(carriages.begin(), carriages.end());
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         peds.insert(p);
     }

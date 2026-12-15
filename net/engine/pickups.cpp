@@ -5,26 +5,25 @@
 // its own: one it collected in a prediction comes back while the server still has it).
 #include "internal.hpp"
 #include "dev/dev.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/ObjectPool.hpp"
-#include "Source/sprite.hpp"
 #include <set>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unordered_map>
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {
-std::unordered_map<uint32_t, Object*> gObjects; // NetId -> this game's pickup
+std::unordered_map<uint32_t, ObjectPtr> gObjects; // NetId -> this game's pickup
 
 // A pickup, or a police roadblock's barrier: the police are the server's (Police_38's roadblocks make them), so a
 // client has none of its own. And the car weapons' mines and oil, which lie for good: a client that came later, or that
 // a car's drop reached only now, had none of the server's, and one it predicted the server never had stayed
-bool Usable(const Object* o)
+bool Usable(ObjectPtr o)
 {
     return o && o->mSprite && o->mDefinition && !o->mRemovalState &&
-           (const_cast<Object*>(o)->IsPickup() || o->mModel == objects::roadblock_21 || o->mModel == objects::mine_10 ||
+           (ObjectPtr(o)->IsPickup() || o->mModel == objects::roadblock_21 || o->mModel == objects::mine_10 ||
             o->mModel == objects::animating_oil_8 || o->mModel == objects::oil_9);
 }
 
@@ -32,7 +31,7 @@ bool Usable(const Object* o)
 // definition not in the pool list: AllocateUntracked), and only the sprite grids find it
 template <typename F> void ForEachObject(F f)
 {
-    for (Object& o : gObject_2C_Pool->mPool)
+    for (ObjectView o : gObject_2C_Pool->mPool)
     {
         if (Usable(&o))
         {
@@ -41,17 +40,17 @@ template <typename F> void ForEachObject(F f)
     }
 }
 
-std::set<Object*> LivePickups()
+std::set<ObjectPtr> LivePickups()
 {
-    std::set<Object*> out;
-    ForEachObject([&](Object* o) { out.insert(o); });
+    std::set<ObjectPtr> out;
+    ForEachObject([&](ObjectPtr o) { out.insert(o); });
     return out;
 }
 
 const int32_t kSamePlace = 16384; // within a block: the same pickup as the server's
 } // namespace
 
-std::unordered_map<uint32_t, Object*>& net::engine::PickupMap()
+std::unordered_map<uint32_t, ObjectPtr>& net::engine::PickupMap()
 {
     return gObjects;
 }
@@ -64,7 +63,7 @@ void net::engine::ClearPickups()
 
 void net::engine::CapturePickups(Snapshot& out)
 {
-    ForEachObject([&](Object* o) {
+    ForEachObject([&](ObjectPtr o) {
         EntityState e = Entity(kObjIdBase + (uint32_t)o->mId, kEntityObject);
         PutPosition(e, o->mSprite);
         e.f[kObjModel] = o->mModel;
@@ -77,15 +76,15 @@ int net::engine::gPickupsMade, net::engine::gPickupsRemoved;
 
 void net::engine::ApplyPickups(const Snapshot& snap)
 {
-    std::set<Object*> live = LivePickups();
-    std::set<Object*> mapped;
+    std::set<ObjectPtr> live = LivePickups();
+    std::set<ObjectPtr> mapped;
     for (auto it = gObjects.begin(); it != gObjects.end();)
     {
         // Gone, or its pool slot another object's now
         if (!live.count(it->second) && Debug().pickupLog)
         {
             static int sDropped;
-            const Object* o = it->second;
+            ObjectPtr o = it->second;
             if (sDropped++ < 20)
             {
                 printf("net: pickup %u dropped: sprite %p definition %p removal %d model %d pool state %d\n", it->first, (void*)o->mSprite,
@@ -95,7 +94,7 @@ void net::engine::ApplyPickups(const Snapshot& snap)
         it = live.count(it->second) ? (mapped.insert(it->second), ++it) : gObjects.erase(it);
     }
     std::set<uint32_t> seen;
-    std::set<Object*> remade; // deallocated here: not adopted or removed again
+    std::set<ObjectPtr> remade; // deallocated here: not adopted or removed again
     for (size_t k = 0; k < snap.entities.size(); k++)
     {
         const EntityState& e = snap.entities[k];
@@ -105,7 +104,7 @@ void net::engine::ApplyPickups(const Snapshot& snap)
         }
         seen.insert(e.id);
         auto it = gObjects.find(e.id);
-        Object* o = it != gObjects.end() ? it->second : NULL;
+        ObjectPtr o = it != gObjects.end() ? it->second : NULL;
         if (o && EntityAge(e))
         {
             continue; // the state the client already has
@@ -128,7 +127,7 @@ void net::engine::ApplyPickups(const Snapshot& snap)
         }
         if (!o)
         {
-            for (Object* c : live)
+            for (ObjectPtr c : live)
             {
                 if (!mapped.count(c) && !remade.count(c) && c->mModel == e.f[kObjModel] && Near(c->mSprite, e.f[kObjX], e.f[kObjY], kSamePlace))
                 {
@@ -166,10 +165,10 @@ void net::engine::ApplyPickups(const Snapshot& snap)
     // Not in the snapshot: collected on the server, or out of the area. Only well inside it (2 blocks from its edge) is it
     // gone; nearer the edge it stays (in and out of the area as we move, it was made again and again)
     const ReachArea area(snap, 2.0f);
-    std::set<Object*> gone;
+    std::set<ObjectPtr> gone;
     for (auto it = gObjects.begin(); it != gObjects.end();)
     {
-        const Sprite* sp = it->second->mSprite;
+        SpritePtr sp = it->second->mSprite;
         if (!seen.count(it->first) && area.Inside(sp))
         {
             if (Debug().pickupLog)
@@ -188,7 +187,7 @@ void net::engine::ApplyPickups(const Snapshot& snap)
             ++it;
         }
     }
-    for (Object* c : live)
+    for (ObjectPtr c : live)
     {
         if (!mapped.count(c) && !gone.count(c) && !remade.count(c) && area.Inside(c->mSprite))
         {
@@ -206,10 +205,10 @@ void net::engine::ApplyPickups(const Snapshot& snap)
 void net::engine::WeaponPickups(std::vector<PickupSpot>& out)
 {
     out.clear();
-    ForEachObject([&](Object* o) {
+    ForEachObject([&](ObjectPtr o) {
         if (o->mModel >= 200 && o->mModel <= 227) // Ped::HandlePickupCollision
         {
-            const Sprite* s = o->mSprite;
+            SpritePtr s = o->mSprite;
             out.push_back(PickupSpot{s->mXy.x.ToFloat(), s->mXy.y.ToFloat(), s->mZpos.ToFloat(), o->mModel});
         }
     });

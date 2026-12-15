@@ -3,9 +3,9 @@
 #pragma once
 #include "../engine.hpp"
 #include <string>
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
-class Camera;
-class Car;
 
 namespace net
 {
@@ -17,14 +17,14 @@ struct DebugFlags
     bool carDiff, selfLog, animLog, soundLog, checkGrid, pickupLog, checkStale;
 };
 const DebugFlags& Debug();
-bool DebugGridOk(const char* where, Car* car); // GTA2_NET_CHECKGRID: the collision grid has no freed sprites
-void DebugCarDiff(Car* car, const EntityState& e, uint32_t tick); // GTA2_NET_CARDIFF: the physics members that differ (cars.cpp)
-void DebugDrawMarker(Camera* cam); // GTA2_NET_MARKER's square, over the frame (overlay.cpp)
+bool DebugGridOk(const char* where, CarPtr car); // GTA2_NET_CHECKGRID: the collision grid has no freed sprites
+void DebugCarDiff(CarPtr car, const EntityState& e, uint32_t tick); // GTA2_NET_CARDIFF: the physics members that differ (cars.cpp)
+void DebugDrawMarker(CameraPtr cam); // GTA2_NET_MARKER's square, over the frame (overlay.cpp)
 // GTA2_NET_CHECKGRID around a change of <car>: the grid checked before it ("before <what>") and, when sound then, after
 class GridCheck
 {
   public:
-    GridCheck(const char* what, Car* car) :
+    GridCheck(const char* what, CarPtr car) :
         mWhat(what), mCar(car), mOk(Debug().checkGrid && DebugGridOk(("before " + std::string(what)).c_str(), car))
     {
     }
@@ -38,7 +38,7 @@ class GridCheck
 
   private:
     const char* mWhat;
-    Car* mCar;
+    CarPtr mCar;
     bool mOk;
 };
 

@@ -3,24 +3,16 @@
 // Those in flight slide from the shooter's gun (PortInterp::SlideFrom), and each plays the game's muzzle flash from its
 // start (PortShotFlash). Display only: what is simulated and hit stays as it is.
 #include "internal.hpp"
-#include "port/src/interpolation.hpp"
-#include "port/src/rand/owner.hpp"
-#include "port/src/shot_flash.hpp"
-#include "Source/Game.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/ParticleManager.hpp"
-#include "Source/Particle_4C.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/enums.hpp"
-#include "Source/rng.hpp"
-#include "Source/sprite.hpp"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <map>
 #include <tuple>
 #include <unordered_map>
+#include "reg2client/host.hpp"
+#include "reg2client/rand/owner.hpp"
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 unsigned port_FrameCount(); // port/compat/src/video_port.cpp
 
@@ -57,15 +49,15 @@ uint32_t Cycle()
 }
 
 // A shot as the shooter made it: the same in every resimulation of its tick
-typedef std::tuple<const Ped*, uint32_t, int> Key; // its shooter, tick and number in that tick
+typedef std::tuple<PedPtr, uint32_t, int> Key; // its shooter, tick and number in that tick
 
 struct Record
 {
-    Object* o;
-    Sprite* s;
+    ObjectPtr o;
+    SpritePtr s;
     s16 id; // its sprite's instance id
     int model;
-    const Ped* shooter;
+    PedPtr shooter;
     uint32_t tick;
     float x, y; // where it started
     bool seen; // at the end of a tick
@@ -75,8 +67,8 @@ struct Record
 };
 
 std::map<Key, Record> gRecords;
-std::unordered_map<const Ped*, int> gMadeThisTick;
-std::unordered_map<const Ped*, uint32_t> gFlashTick; // the tick of the last shot its flash was shown for
+std::unordered_map<PedPtr, int> gMadeThisTick;
+std::unordered_map<PedPtr, uint32_t> gFlashTick; // the tick of the last shot its flash was shown for
 
 bool Alive(const Record& r)
 {
@@ -84,9 +76,9 @@ bool Alive(const Record& r)
 }
 
 // The game's muzzle flash of the shooter's still in the world (ParticleManager::GunMuzzelFlash)
-bool Flashing(const Sprite* shooter)
+bool Flashing(SpritePtr shooter)
 {
-    for (Particle_4C* p = gParticle_4C_Pool ? gParticle_4C_Pool->GetFirstUsed() : NULL; p; p = p->mpNext)
+    for (Particle_4CPtr p = gParticle_4C_Pool ? gParticle_4C_Pool->GetFirstUsed() : NULL; p; p = p->mpNext)
     {
         if (p->mState == 40 && p->mpSprite == shooter)
         {
@@ -112,15 +104,15 @@ void See(Record& r)
 }
 } // namespace
 
-void net::engine::ShotVisMade(Object* o)
+void net::engine::ShotVisMade(ObjectPtr o)
 {
-    const Ped* p = PortRand::gLastPed; // the ped whose update runs: its weapon fires (Ped::ManageWeapon)
-    const Player* local = gGame_0x40 ? gGame_0x40->mLocalPlayer : NULL;
+    PedPtr p = PortRand::gLastPed; // the ped whose update runs: its weapon fires (Ped::ManageWeapon)
+    PlayerPtr local = gGame_0x40 ? gGame_0x40->mLocalPlayer : NULL;
     if (!GunShot(o->mModel) || !o->mSprite || !p || !p->mPlayer || (local && local->mPlayerPed == p) || p->mCar)
     {
         return;
     }
-    const Sprite* ps = CharSprite(p);
+    SpritePtr ps = CharSprite(p);
     const float x = o->mSprite->mXy.x.ToFloat(), y = o->mSprite->mXy.y.ToFloat();
     if (!ps || fabsf(x - ps->mXy.x.ToFloat()) > 2 * kMuzzle || fabsf(y - ps->mXy.y.ToFloat()) > 2 * kMuzzle)
     {
@@ -169,8 +161,8 @@ void net::engine::ShotVisRollback(uint32_t tick)
 void net::engine::ShotVisFrame()
 {
     const uint32_t now = Cycle();
-    const Player* local = gGame_0x40 ? gGame_0x40->mLocalPlayer : NULL;
-    const Sprite* me = local && local->mPlayerPed ? PedSprite(local->mPlayerPed) : NULL;
+    PlayerPtr local = gGame_0x40 ? gGame_0x40->mLocalPlayer : NULL;
+    SpritePtr me = local && local->mPlayerPed ? PedSprite(local->mPlayerPed) : NULL;
     const auto away = [&](float x, float y) {
         return me ? sqrtf((x - me->mXy.x.ToFloat()) * (x - me->mXy.x.ToFloat()) + (y - me->mXy.y.ToFloat()) * (y - me->mXy.y.ToFloat())) : 0.0f;
     };
@@ -178,7 +170,7 @@ void net::engine::ShotVisFrame()
     {
         Record& r = it->second;
         See(r);
-        const Sprite* ps = CharSprite(r.shooter);
+        SpritePtr ps = CharSprite(r.shooter);
         if (now - r.tick > kMostAge || (r.pending && !r.done))
         {
             it = gRecords.erase(it); // old enough, or never fired in the corrected game

@@ -2,16 +2,6 @@
 // counts its input's response and the corrections. The script joins the server's lines with a client's by tick.
 #include "comfort.hpp"
 #include "../internal.hpp"
-#include "port/src/interpolation.hpp"
-#include "Source/Car.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/ObjectPool.hpp"
-#include "Source/Ped.hpp"
-#include "Source/PedRefTable.hpp"
-#include "Source/Player.hpp"
-#include "Source/enums.hpp"
-#include "Source/sprite.hpp"
 #include <chrono>
 #include <math.h>
 #include <stdio.h>
@@ -19,6 +9,9 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include "reg2client/host.hpp"
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -34,7 +27,7 @@ long long NowMs()
 }
 
 // 0 up, 1 down (alive and immobilized: knocked down, held, drowning, shocked), 2 dead
-int LifeOf(const Ped* p)
+int LifeOf(PedPtr p)
 {
     return p->isDead() ? 2 : p->mPedState1 == ped_state_1::immobilized_8 ? 1 : 0;
 }
@@ -89,9 +82,9 @@ class Shots
     template <typename OwnerF> void Frame(const char* end, uint32_t tick, float lx, float ly, bool local, OwnerF owner)
     {
         // Keyed by its slot: a restore puts an object back in it, while its id can differ after a resimulation
-        std::unordered_map<const Object*, Shot> now;
-        std::vector<const Object*> fresh;
-        for (Object& o : gObject_2C_Pool->mPool)
+        std::unordered_map<ObjectPtr, Shot> now;
+        std::vector<ObjectPtr> fresh;
+        for (ObjectView o : gObject_2C_Pool->mPool)
         {
             if (!o.mSprite || !o.mDefinition || o.mRemovalState || !ShotModel(o.mModel))
             {
@@ -113,7 +106,7 @@ class Shots
             now[&o] = s;
         }
         // Made again in another slot (a client's resimulation): the same shot, the one nearest where it would be
-        for (const Object* k : fresh)
+        for (ObjectPtr k : fresh)
         {
             Shot& s = now[k];
             Shot* best = NULL;
@@ -163,7 +156,7 @@ class Shots
         const float ex = g.x + g.vx - s.x, ey = g.y + g.vy - s.y;
         return g.model == s.model && g.owner == s.owner ? sqrtf(ex * ex + ey * ey) : 1e9f;
     }
-    std::unordered_map<const Object*, Shot> mShots;
+    std::unordered_map<ObjectPtr, Shot> mShots;
     uint32_t mCount = 0;
 };
 
@@ -304,7 +297,7 @@ class DrawnOff
 class Response
 {
   public:
-    void Frame(uint32_t frame, uint32_t input, bool valid, bool inCar, const Car* car, float x, float y, int rot)
+    void Frame(uint32_t frame, uint32_t input, bool valid, bool inCar, CarPtr car, float x, float y, int rot)
     {
         const bool cont = valid && mValid && inCar == mInCar && car == mCar && mFrame + 1 == frame;
         float speed = 0;
@@ -399,7 +392,7 @@ class Response
     std::vector<Pending> mPending;
     Stat mStats[3]; // on foot, in a car forward from still, in a car turning
     bool mValid = false, mInCar = false, mCont = false;
-    const Car* mCar = NULL;
+    CarPtr mCar = NULL;
     uint32_t mFrame = 0, mInput = 0;
     float mX = 0, mY = 0, mSpeed = 0;
     int mRot = 0, mDrot = 0;
@@ -421,10 +414,10 @@ uint32_t gSeen[3]; // frames of other players, cars and peds within kSeen of the
 int gSlot = -1;
 uint32_t gTurns[2]; // car updates in another order; those with the local player's car among the cars moved later
 
-uint32_t ServerOwner(const Object* o)
+uint32_t ServerOwner(ObjectPtr o)
 {
     const s32 id = o->mPedRefIdx && o->mPedRefIdx < 255 && gPedRefTable_7F8 ? gPedRefTable_7F8->GetPedId(o->mPedRefIdx) : 0;
-    Ped* p = id && gPedManager ? gPedManager->PedById(id) : NULL;
+    PedPtr p = id && gPedManager ? gPedManager->PedById(id) : NULL;
     return p ? PedNetId(p) : 0;
 }
 } // namespace
@@ -444,13 +437,13 @@ void net::engine::ComfortServerTick(uint32_t tick)
     std::vector<std::pair<float, float>> players;
     for (int i = 0; i < PlayerCount(); i++)
     {
-        Ped* ped = InGamePed(i);
-        if (Sprite* s = ped ? PedSprite(ped) : NULL)
+        PedPtr ped = InGamePed(i);
+        if (SpritePtr s = ped ? PedSprite(ped) : NULL)
         {
             players.push_back(std::make_pair(s->mXy.x.ToFloat(), s->mXy.y.ToFloat()));
         }
     }
-    const auto nearby = [&](const Sprite* s) {
+    const auto nearby = [&](SpritePtr s) {
         for (const auto& p : players)
         {
             const float dx = s->mXy.x.ToFloat() - p.first, dy = s->mXy.y.ToFloat() - p.second;
@@ -461,21 +454,21 @@ void net::engine::ComfortServerTick(uint32_t tick)
         }
         return false;
     };
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         if (p->mPlayer && p != p->mPlayer->mPlayerPed)
         {
             continue; // a player's old body: its id is the live ped's
         }
         gLives.See(PedNetId(p), LifeOf(p), 0);
-        Sprite* s = !p->mCar ? CharSprite(p) : NULL;
+        SpritePtr s = !p->mCar ? CharSprite(p) : NULL;
         if (s && (p->mPlayer || nearby(s)))
         {
             gMoves.Feed(p->mPlayer ? kPlayers : kPeds, PedNetId(p), s->mXy.x.ToFloat(), s->mXy.y.ToFloat(), tick);
         }
     }
     gLives.EndFrame("S", tick);
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
         if (c->mCarSprite && !c->IsTrainModel() && nearby(c->mCarSprite))
         {
@@ -499,25 +492,25 @@ void net::engine::ComfortClientFrame(uint32_t frame, uint32_t tick, int slot, ui
     }
     gSyncedFrames++;
     gSlot = slot;
-    Ped* me = InGamePed(slot);
-    Sprite* ms = me ? PedSprite(me) : NULL;
+    PedPtr me = InGamePed(slot);
+    SpritePtr ms = me ? PedSprite(me) : NULL;
     const float lx = ms ? ms->mXy.x.ToFloat() : 0, ly = ms ? ms->mXy.y.ToFloat() : 0;
-    const auto dist = [&](const Sprite* s) {
+    const auto dist = [&](SpritePtr s) {
         const float dx = s->mXy.x.ToFloat() - lx, dy = s->mXy.y.ToFloat() - ly;
         return sqrtf(dx * dx + dy * dy);
     };
-    std::unordered_set<Ped*> pool;
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    std::unordered_set<PedPtr> pool;
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         pool.insert(p);
     }
-    std::unordered_map<const Ped*, uint32_t> netIds;
+    std::unordered_map<PedPtr, uint32_t> netIds;
     for (int i = 0; i < PlayerCount(); i++)
     {
-        if (Ped* p = InGamePed(i))
+        if (PedPtr p = InGamePed(i))
         {
             netIds[p] = (uint32_t)i + 1;
-            Sprite* s = PedSprite(p);
+            SpritePtr s = PedSprite(p);
             gLives.See((uint32_t)i + 1, LifeOf(p), s ? dist(s) : 0);
         }
     }
@@ -526,7 +519,7 @@ void net::engine::ComfortClientFrame(uint32_t frame, uint32_t tick, int slot, ui
         if (pool.count(q.second) && !q.second->mPlayer)
         {
             netIds[q.second] = q.first;
-            Sprite* s = PedSprite(q.second);
+            SpritePtr s = PedSprite(q.second);
             if (s && dist(s) < 12)
             {
                 gLives.See(q.first, LifeOf(q.second), dist(s));
@@ -534,7 +527,7 @@ void net::engine::ComfortClientFrame(uint32_t frame, uint32_t tick, int slot, ui
         }
     }
     gLives.EndFrame("C", tick);
-    const Car* myCar = me && me->mCar && me->mCar->mDriver == me ? me->mCar : NULL;
+    CarPtr myCar = me && me->mCar && me->mCar->mDriver == me ? me->mCar : NULL;
     std::vector<Pose> poses;
     Poses(poses);
     for (Pose& p : poses)
@@ -573,9 +566,9 @@ void net::engine::ComfortClientFrame(uint32_t frame, uint32_t tick, int slot, ui
         gMoves.Feed(kOwnCar, kOwnCarId - (uint32_t)(me->mCar->mCarId & 0xFFFF), ms->mXy.x.ToFloat(), ms->mXy.y.ToFloat(), frame);
     }
     gMoves.EndFrame();
-    gShots.Frame("C", tick, lx, ly, true, [&](const Object* o) {
+    gShots.Frame("C", tick, lx, ly, true, [&](ObjectPtr o) {
         const s32 id = o->mPedRefIdx && o->mPedRefIdx < 255 && gPedRefTable_7F8 ? gPedRefTable_7F8->GetPedId(o->mPedRefIdx) : 0;
-        Ped* p = id && gPedManager ? gPedManager->PedById(id) : NULL;
+        PedPtr p = id && gPedManager ? gPedManager->PedById(id) : NULL;
         auto it = p ? netIds.find(p) : netIds.end();
         return it != netIds.end() ? it->second : 0u;
     });
@@ -609,8 +602,8 @@ void net::engine::ComfortCorrection(uint32_t id, float blocks, float x, float y)
     {
         return;
     }
-    Ped* me = InGamePed(gSlot);
-    Sprite* ms = me ? PedSprite(me) : NULL;
+    PedPtr me = InGamePed(gSlot);
+    SpritePtr ms = me ? PedSprite(me) : NULL;
     const float dx = ms ? x - ms->mXy.x.ToFloat() : 0, dy = ms ? y - ms->mXy.y.ToFloat() : 0;
     if (dx * dx + dy * dy > kSeen * kSeen)
     {
@@ -624,8 +617,8 @@ void net::engine::ComfortCorrection(uint32_t id, float blocks, float x, float y)
     if (blocks > 0.25f && !self)
     {
         // One line each for comfort.py's breakdown: kind 0 player, 1 car, 2 the server's ped, 3 the client's own ped
-        const Ped* p = IsPlayerId(id) ? InGamePed((int)id - 1) : IsCarId(id) ? NULL : ReplicaPed(id);
-        const Car* car = IsCarId(id) ? ReplicaCar(id) : NULL;
+        PedPtr p = IsPlayerId(id) ? InGamePed((int)id - 1) : IsCarId(id) ? NULL : ReplicaPed(id);
+        CarPtr car = IsCarId(id) ? ReplicaCar(id) : NULL;
         const int kind = IsPlayerId(id) ? 0 : car ? 1 : p && IsServerPed(p) ? 2 : 3;
         printf("comfort: C cv %u %u %.2f %d %d %d %d %d %d %.1f\n", gSyncedFrames, id, blocks, kind, p ? p->mPedState1 : -1,
                p ? p->mPedState2 : -1, p ? PhaseOf(p) : -1, car && car->mDriver ? (car->mDriver->mPlayer ? 2 : 1) : 0,
@@ -633,14 +626,14 @@ void net::engine::ComfortCorrection(uint32_t id, float blocks, float x, float y)
     }
 }
 
-void net::engine::ComfortCarTurns(const std::vector<Car*>& cars, const std::vector<int>& order)
+void net::engine::ComfortCarTurns(const std::vector<CarPtr>& cars, const std::vector<int>& order)
 {
     if (!ComfortOn() || gSlot < 0)
     {
         return;
     }
     gTurns[0]++;
-    Ped* me = InGamePed(gSlot);
+    PedPtr me = InGamePed(gSlot);
     for (size_t k = 0, last = 0; k < order.size() && me && me->mCar; k++)
     {
         if (cars[order[k]] == me->mCar)

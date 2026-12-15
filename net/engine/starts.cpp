@@ -4,16 +4,11 @@
 // takes the block of it its slot picks (core/spawn_spots.hpp), at the zone farthest from the other living players.
 #include "internal.hpp"
 #include "../core/spawn_spots.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Game.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/map_0x370.hpp"
-#include "Source/ped_graphic_type.hpp"
-#include "Source/sprite.hpp"
-#include "port/src/net_hooks.hpp"
 #include <stdio.h>
 #include <string>
+#include "reg2client/game.hpp"
+#include "reg2client/hooks.hpp"
+using namespace reg2client;
 
 namespace
 {
@@ -71,11 +66,11 @@ bool SlotBlock(const std::vector<gmp_map_zone*>& zones, int first, int slot, s32
     return true;
 }
 
-int SlotOf(const Player* player, const Ped* ped)
+int SlotOf(PlayerPtr player, PedPtr ped)
 {
     for (s32 i = 0; gGame_0x40 && i < gGame_0x40->mNumPlayers; i++)
     {
-        const Player* p = gGame_0x40->mPlayers[i];
+        PlayerPtr p = gGame_0x40->mPlayers[i];
         if (p && (p == player || (ped && p->mPlayerPed == ped)))
         {
             return i;
@@ -90,7 +85,7 @@ std::vector<net::SpawnPlace> OtherPlayers(int slot)
     std::vector<net::SpawnPlace> others;
     for (s32 i = 0; gGame_0x40 && i < gGame_0x40->mNumPlayers; i++)
     {
-        const Player* p = gGame_0x40->mPlayers[i];
+        PlayerPtr p = gGame_0x40->mPlayers[i];
         float px = 0, py = 0;
         if (i != slot && p && p->mInUse && p->mPlayerPed && (!p->mPlayerPed->isDead() || p->mWastedOrBusted) && net::engine::PlayerPosition(i, &px, &py))
         {
@@ -102,7 +97,7 @@ std::vector<net::SpawnPlace> OtherPlayers(int slot)
 
 // Ped::SpawnCharInZone: the player's block of the restart zone farthest from the other players (net::SafeZone, from
 // <zone> in turn), and of the next ones
-bool StartBlock(Ped* ped, gmp_map_zone* zone, s32* x, s32* y, s32* z)
+bool StartBlock(PedPtr ped, gmp_map_zone* zone, s32* x, s32* y, s32* z)
 {
     const int slot = SlotOf(NULL, ped);
     const std::vector<gmp_map_zone*> zones = RestartZones();
@@ -128,17 +123,17 @@ void ExtraPlayerPeds()
     uint32_t looks = 0;
     for (s32 i = 0; i < gGame_0x40->mNumPlayers; i++)
     {
-        Player* p = gGame_0x40->mPlayers[i];
+        PlayerPtr p = gGame_0x40->mPlayers[i];
         if (p && p->mPlayerPed)
         {
             looks |= 1u << ((u8)p->mPlayerPed->mRemap & 31);
         }
     }
     int k = 0;
-    while (Player* p = gGame_0x40->GetFirstPlayerWithoutPed())
+    while (PlayerPtr p = gGame_0x40->GetFirstPlayerWithoutPed())
     {
         s32 x = 0, y = 0, z = 0;
-        Ped* ped = NULL;
+        PedPtr ped = NULL;
         const u8 look = net::FreeLook(&looks);
         if (!zones.empty())
         {
@@ -169,7 +164,7 @@ void ExtraPlayerPeds()
         std::string starts;
         for (s32 i = 0; i < gGame_0x40->mNumPlayers; i++)
         {
-            const Ped* ped = gGame_0x40->mPlayers[i]->mPlayerPed;
+            PedPtr ped = gGame_0x40->mPlayers[i]->mPlayerPed;
             char one[48];
             snprintf(one, sizeof(one), " %d:%.1f,%.1f/%d", (int)i, ped ? ped->get_cam_x().ToFloat() : -1.0f, ped ? ped->get_cam_y().ToFloat() : -1.0f,
                      ped ? (int)(u8)ped->mRemap : -1);

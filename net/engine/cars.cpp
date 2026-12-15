@@ -3,16 +3,9 @@
 #include "internal.hpp"
 #include "dev/dev.hpp"
 #include "members.hpp"
-#include "Source/Car.hpp"
-#include "Source/CarPhysics.hpp"
-#include "Source/Explosion.hpp"
-#include "Source/Object_3C.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/SpriteGrid.hpp"
-#include "Source/explosion_type.hpp"
-#include "Source/gtx_0x106C.hpp"
-#include "Source/sprite.hpp"
 #include <stdio.h>
+#include "reg2client/game.hpp"
+using namespace reg2client;
 
 int net::engine::CarModel(const EntityState& e)
 {
@@ -59,7 +52,7 @@ const Member kPhysics[] = {
 #undef PM
 const size_t kPhysicsCount = sizeof(kPhysics) / sizeof(kPhysics[0]);
 // mCp1.x: 0 only for a car without physics (nobody is at x 0)
-const int kCp1X = net::engine::MemberIndex(kPhysics, kPhysicsCount, offsetof(CarPhysics, mCp1.x));
+const int kCp1X = net::engine::MemberIndex(kPhysics, kPhysicsCount, "mCp1.x");
 static_assert(net::engine::kCarPhysics + sizeof(kPhysics) / sizeof(kPhysics[0]) <= net::kMaxFields, "a car's fields");
 
 } // namespace
@@ -78,7 +71,7 @@ bool gServerExplosion; // SetCarState blowing a car up as the server's did
 } // namespace
 
 // gPortCarMayExplode on a client: a car the server sends only when the server's blew up (SetCarState), its own others
-bool net::engine::ClientCarMayExplode(Car* car)
+bool net::engine::ClientCarMayExplode(CarPtr car)
 {
     if (gServerExplosion)
     {
@@ -108,7 +101,7 @@ const u16 kCarFlagsSent = car_flag::NoPassengers | car_flag::NoCollisionDamage |
                           car_flag::JammedAccelerator;
 
 // The roof turret (Car::RotateRoofObjectTowardTarget's): its angle is the attachment's on top of the car's
-AttachedSprite* RoofTurret(Car* c)
+AttachedSpritePtr RoofTurret(CarPtr c)
 {
     const s32 model = c->IsTank() ? objects::tank_cannon_148 : c->IsGunJeep() ? 248 : c->IsFireTruck() ? objects::water_cannon_114 : 0;
     return model ? c->mAttachments.GetSpriteForModel(model) : NULL;
@@ -119,12 +112,12 @@ namespace
 {
 // A wreck's fire (Car::SpawnFire's, explosion type 4, burning until a fire engine puts it out), or NULL; one going
 // out has its timer at 2 or less (SpriteList::ExpireAttachedFlames)
-Explosion* WreckFire(const Car* c)
+ExplosionPtr WreckFire(CarPtr c)
 {
-    for (AttachedSprite* a = c->mAttachments.mP18; a; a = a->mpNext)
+    for (AttachedSpritePtr a = c->mAttachments.mP18; a; a = a->mpNext)
     {
         const s32 type = a->mpSprite->GetType();
-        Object* o = a->mpSprite->mObject2CPtr;
+        ObjectPtr o = a->mpSprite->mObject2CPtr;
         if ((type == sprite_types_enum::object_1 || type == sprite_types_enum::code_obj1_4 || type == sprite_types_enum::map_obj_5) && o &&
             o->IsFireExplosion() && o->mpAny.pExplosion && o->mpAny.pExplosion->mType == explosion_type::car_fire_4 &&
             o->mpAny.pExplosion->mTimer > 2)
@@ -137,12 +130,12 @@ Explosion* WreckFire(const Car* c)
 
 // The server's wreck burns only where Car::SpawnFire could send a fire engine to it, and a client sends none: its wreck
 // burns as the server's does, lit as SpawnFire lights it
-void SetWreckFire(Car* car, bool burns)
+void SetWreckFire(CarPtr car, bool burns)
 {
-    Explosion* fire = WreckFire(car);
+    ExplosionPtr fire = WreckFire(car);
     if (burns && !fire)
     {
-        Object* o = gObject_5C->CreateExplosion(car->mCarSprite->mXy.x, car->mCarSprite->mXy.y, 4, Ang16(0), explosion_type::car_fire_4,
+        ObjectPtr o = gObject_5C->CreateExplosion(car->mCarSprite->mXy.x, car->mCarSprite->mXy.y, 4, Ang16(0), explosion_type::car_fire_4,
                                                 car->mExploderPedId);
         if (o)
         {
@@ -156,7 +149,7 @@ void SetWreckFire(Car* car, bool burns)
 }
 } // namespace
 
-void net::engine::CaptureCar(Car* c, Snapshot& out)
+void net::engine::CaptureCar(CarPtr c, Snapshot& out)
 {
     EntityState e = Entity(kCarIdBase + (uint32_t)c->mCarId, kEntityCar);
     PutPosition(e, c->mCarSprite);
@@ -172,12 +165,12 @@ void net::engine::CaptureCar(Car* c, Snapshot& out)
     // Its colour: a remap, or the model's own palette (-1: Car::AssignRandomRemap picks it as one choice, and it
     // leaves the remap as it was, so the remap alone said nothing then)
     e.f[kCarRemap] = c->mCarSprite->mPaletteType == palette_types_enum::car_remaps_3 ? c->mCarSprite->get_remap() : -1;
-    const AttachedSprite* turret = RoofTurret(c);
+    AttachedSpritePtr turret = RoofTurret(c);
     e.f[kCarTurret] = turret ? turret->mOffsetRot.rValue : 0;
     e.f[kCarTrailer] = CarRef(TowedTrailer(c));
     e.f[kCarFlags] = c->mFlags & kCarFlagsSent;
     CaptureCarAi(c, e);
-    if (const CarPhysics* m = c->mPhysics)
+    if (CarPhysicsPtr m = c->mPhysics)
     {
         CaptureMembers(m, kPhysics, kPhysicsCount, e, kCarPhysics);
     }
@@ -192,7 +185,7 @@ void net::engine::CaptureCar(Car* c, Snapshot& out)
 // Only a car in the collision grid is moved: one that is going away (despawning_5, despawned_6: its last update
 // left it out of the grid, and freeing it doesn't look there) or carried by something (deactivated_7: in grid 3,
 // Car::Deactivate, its carrier moves it) would be put into the grid by the move and left there when freed.
-void net::engine::MoveCar(Car* car, const Fix16& x, const Fix16& y, const Fix16& z, const Ang16& rot)
+void net::engine::MoveCar(CarPtr car, const Fix16& x, const Fix16& y, const Fix16& z, const Ang16& rot)
 {
     const s32 status = car->mDespawnStatus;
     if (status == car_despawn_status::despawning_5 || status == car_despawn_status::despawned_6 || status == car_despawn_status::deactivated_7 ||
@@ -200,11 +193,11 @@ void net::engine::MoveCar(Car* car, const Fix16& x, const Fix16& y, const Fix16&
     {
         return;
     }
-    Sprite* s = car->mCarSprite;
+    SpritePtr s = car->mCarSprite;
     gSpriteGrid_1->RemoveFromRegionBuckets(s);
     s->set_xyz_lazy(x, y, z);
     s->set_ang_lazy(rot);
-    if (CarPhysics* m = car->mPhysics)
+    if (CarPhysicsPtr m = car->mPhysics)
     {
         const Fix16 steer = m->mPointingAngRad; // SetSprite zeroes the steering
         m->SetSprite(s);
@@ -213,7 +206,7 @@ void net::engine::MoveCar(Car* car, const Fix16& x, const Fix16& y, const Fix16&
     gSpriteGrid_1->AddToRegionBuckets(s);
 }
 
-void net::engine::SetCarPhysics(Car* car, const EntityState& e)
+void net::engine::SetCarPhysics(CarPtr car, const EntityState& e)
 {
     if (!CarHasPhysics(e))
     {
@@ -226,13 +219,13 @@ void net::engine::SetCarPhysics(Car* car, const EntityState& e)
     {
         car->SetupCarPhysicsAndSpriteBindingWithTrailer();
     }
-    if (CarPhysics* m = car->mPhysics)
+    if (CarPhysicsPtr m = car->mPhysics)
     {
         ApplyMembers(m, kPhysics, kPhysicsCount, e, kCarPhysics);
     }
 }
 
-bool net::engine::IsWrecked(const Car* car)
+bool net::engine::IsWrecked(CarPtr car)
 {
     // 32000 alone isn't one: a client's car whose explosion waits for the server's (Car::HandleCarExplosion sets 32001)
     return car->mWreckCountdown || car->mDamage > 32000 || car->mEngineStatus == car_engine_status::destroyed_6;
@@ -245,7 +238,7 @@ int net::engine::FireLevel(int32_t damage)
 }
 
 // A car the server blew up blows up here, as from its damage (Car::AddDamage)
-void net::engine::ExplodeAsServer(Car* car)
+void net::engine::ExplodeAsServer(CarPtr car)
 {
     gServerExplosion = true;
     car->HandleCarExplosion(explosion_type::item_19);
@@ -255,7 +248,7 @@ void net::engine::ExplodeAsServer(Car* car)
 
 // A car made here for a wreck of the server's: the end of Car::HandleCarExplosion and its wreck countdown, without the
 // explosion, the kills and the score (it blew up before this client saw it)
-static void MakeWreck(Car* car)
+static void MakeWreck(CarPtr car)
 {
     car->mAttachments.ExpireAttachedFlames();
     car->mAttachments.DestroyAllAttached();
@@ -275,7 +268,7 @@ bool net::engine::CarModelWrecks(int model)
     return wreck <= 255 && gGtx_0x106C->does_car_exist((u8)wreck);
 }
 
-bool net::engine::SetCarState(Car* car, const EntityState& e, bool fresh)
+bool net::engine::SetCarState(CarPtr car, const EntityState& e, bool fresh)
 {
     const bool there = (e.f[kCarWrecked] & kCarWreck) != 0, here = IsWrecked(car);
     CarStateDiffs& d = gCarStateDiffs;
@@ -346,7 +339,7 @@ bool net::engine::SetCarState(Car* car, const EntityState& e, bool fresh)
     // Its proofs, alarm and the like: a client runs no script, and the level start sets them
     car->mFlags = (u16)((car->mFlags & ~kCarFlagsSent) | (e.f[kCarFlags] & kCarFlagsSent));
     // Its turret's aim: a remote driver's turn was predicted only once the snapshots had it, and a car made here starts at 0
-    if (AttachedSprite* turret = RoofTurret(car))
+    if (AttachedSpritePtr turret = RoofTurret(car))
     {
         turret->mOffsetRot.rValue = (s16)e.f[kCarTurret];
     }
@@ -365,10 +358,10 @@ bool net::engine::SetCarState(Car* car, const EntityState& e, bool fresh)
     {
         // On the sprite, as a gang car is made (TrafficSpawner): Car::SetCarRemap leaves models without remaps (a
         // limo, a bank van) as they are
-        Car* trailer = car->mpTrailer ? car->mpTrailer->mTrailerCar : NULL;
-        for (Car* c : {car, trailer})
+        CarPtr trailer = car->mpTrailer ? car->mpTrailer->mTrailerCar : NULL;
+        for (CarPtr c : {car, trailer})
         {
-            Sprite* s = c ? c->mCarSprite : NULL;
+            SpritePtr s = c ? c->mCarSprite : NULL;
             if (s && (s->mPaletteType != palette_types_enum::car_remaps_3 || s->get_remap() != e.f[kCarRemap]))
             {
                 s->SetRemap((s16)e.f[kCarRemap]);
@@ -387,9 +380,9 @@ bool net::engine::SetCarState(Car* car, const EntityState& e, bool fresh)
     return true;
 }
 
-void net::engine::DebugCarDiff(Car* car, const EntityState& e, uint32_t tick)
+void net::engine::DebugCarDiff(CarPtr car, const EntityState& e, uint32_t tick)
 {
-    const CarPhysics* m = car ? car->mPhysics : NULL;
+    CarPhysicsPtr m = car ? car->mPhysics : NULL;
     if (!Debug().carDiff || !m || !CarHasPhysics(e))
     {
         return;
@@ -410,17 +403,17 @@ void net::engine::DebugCarDiff(Car* car, const EntityState& e, uint32_t tick)
     }
 }
 
-Car* net::engine::TowedTrailer(const Car* cab)
+CarPtr net::engine::TowedTrailer(CarPtr cab)
 {
     return cab->mpTrailer && cab->mpTrailer->mTruckCab == cab ? cab->mpTrailer->mTrailerCar : NULL;
 }
 
 // Hitched or not as the server has it: a cab hitches a trailer it backs onto (Car::TryHitchTrailer), on each side by its
 // own prediction
-void net::engine::ApplyTrailer(Car* cab, const EntityState& e)
+void net::engine::ApplyTrailer(CarPtr cab, const EntityState& e)
 {
-    Car* want = RefCar(e.f[kCarTrailer]);
-    Car* have = TowedTrailer(cab);
+    CarPtr want = RefCar(e.f[kCarTrailer]);
+    CarPtr have = TowedTrailer(cab);
     if (want == have)
     {
         return;

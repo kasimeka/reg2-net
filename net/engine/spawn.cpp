@@ -2,29 +2,18 @@
 // limits times the players (up to 3 players' worth), and every player's view, the same on both ends.
 #include "internal.hpp"
 #include "dev/dev.hpp"
-#include "port/src/rand/owner.hpp"
-#include "port/src/net_hooks.hpp"
-#include "port/src/rand/state.hpp"
-#include "Source/Camera.hpp"
-#include "Source/Car.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Game.hpp"
-#include "Source/GameSession.hpp"
-#include "Source/Object_3C.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Player.hpp"
-#include "Source/TrafficLights.hpp"
-#include "Source/Weapon.hpp"
-#include "Source/char.hpp"
-#include "Source/network_data.hpp"
-#include "Source/rng.hpp"
-#include "Source/sprite.hpp"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
+#include "reg2client/rand/owner.hpp"
+#include "reg2client/hooks.hpp"
+#include "reg2client/rand/state.hpp"
+#include "reg2client/game.hpp"
+#include <cassert>
+#include <string.h>
+using namespace reg2client;
 
-EXTERN_GLOBAL(u8, gNumDummyChars);
 
 namespace
 {
@@ -32,17 +21,21 @@ int gSpawnLead[MAX_PLAYERS];
 
 // The network view (16:9 at the server's zoom step, ReadScreenSettings, PortCameraZoom) of a camera of another size: a
 // client's own (its window), the others' (640x480). Only the bounds: a client's own still draws at its window's size
-void NetworkBounds(Camera* c)
+void NetworkBounds(CameraPtr c)
 {
     if (c->mScreenPxWidth == 1920 && c->mScreenPxHeight == 1080)
     {
         return;
     }
-    Camera view = *c;
-    view.SetScreenSize(1920, 1080);
-    view.UpdateBoundaries();
-    c->mViewBounds = view.mViewBounds;
-    c->mPaddedViewBounds = view.mPaddedViewBounds;
+    // reg2client: a copy of the host's camera, by its bytes (reG2: Camera view = *c)
+    alignas(16) static unsigned char sCopy[1024];
+    assert(CameraView::Size() <= sizeof(sCopy));
+    memcpy(sCopy, c.Object(), CameraView::Size());
+    CameraPtr view(sCopy);
+    view->SetScreenSize(1920, 1080);
+    view->UpdateBoundaries();
+    c->mViewBounds = view->mViewBounds;
+    c->mPaddedViewBounds = view->mPaddedViewBounds;
 }
 
 // What the game counts as on screen (a ped's AI, a car's route, spawning) is every player's view on both ends: its
@@ -54,7 +47,7 @@ void NetworkViews()
 {
     for (int i = 0; i < MAX_PLAYERS; i++)
     {
-        Player* p = net::engine::GetPlayer(i);
+        PlayerPtr p = net::engine::GetPlayer(i);
         if (!p)
         {
             continue;
@@ -62,8 +55,8 @@ void NetworkViews()
         if (!gPortNetFrameLoop)
         {
             // A server or a replay, whose view nobody sees: all its cameras at that view (PlayerViewRadius reads their size)
-            Camera* views[3] = {&p->mGameCamera, &p->mAuxGameCamera, &p->mViewCamera};
-            for (Camera* c : views)
+            CameraPtr views[3] = {&p->mGameCamera, &p->mAuxGameCamera, &p->mViewCamera};
+            for (CameraPtr c : views)
             {
                 if (c->mScreenPxWidth != 1920 || c->mScreenPxHeight != 1080)
                 {
@@ -75,8 +68,8 @@ void NetworkViews()
         {
             continue;
         }
-        Camera* cams[2] = {&p->mGameCamera, &p->mAuxGameCamera};
-        for (Camera* c : cams)
+        CameraPtr cams[2] = {&p->mGameCamera, &p->mAuxGameCamera};
+        for (CameraPtr c : cams)
         {
             NetworkBounds(c);
             const s32 stepX = c->mCurPos.mX.mValue - c->mPrevPos.mX.mValue;
@@ -138,12 +131,12 @@ float net::engine::PlayerViewRadius(int player)
 {
     // How far its camera shows, centre to corner, at ground level (the inverse of Camera::ProjectWorldToScreen_4B90E0;
     // the camera rises as the player drives faster)
-    Player* p = GetPlayer(player);
+    PlayerPtr p = GetPlayer(player);
     if (!p)
     {
         return 0;
     }
-    const Camera& c = p->mGameCamera;
+    CameraView c = p->mGameCamera;
     const float scale = c.mScreenScale.x.ToFloat();
     if (scale <= 0)
     {

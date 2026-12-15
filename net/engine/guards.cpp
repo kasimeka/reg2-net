@@ -2,26 +2,11 @@
 // clients alike: peds given orders a network game breaks (a car-jack from a car, a punch from a seat), the arrows to
 // the other players, what is attached to a car.
 #include "internal.hpp"
-#include "Source/Game.hpp"
-#include "Source/Player.hpp"
-#include "Source/Car.hpp"
-#include "Source/CarAI.hpp"
-#include "Source/CarChaseTaskTable.hpp"
-#include "Source/Char_Pool.hpp"
-#include "Source/Ped.hpp"
-#include "Source/Object_3C.hpp"
-#include "Source/Object_5C.hpp"
-#include "Source/sprite.hpp"
-#include "Source/SpriteGrid.hpp"
-#include "Source/collide.hpp"
-#include "Source/map_0x370.hpp"
-#include "Source/debug.hpp"
-#include "Source/Police.hpp"
-#include "Source/Hud.hpp"
-#include "Source/GameSession.hpp"
-#include "port/src/net_hooks.hpp"
 #include <algorithm>
 #include <set>
+#include "reg2client/game.hpp"
+#include "reg2client/hooks.hpp"
+using namespace reg2client;
 
 // Pulling someone out of a car is done on foot (Ped::PullDriverOutOfCarStateMachine moves its char). A cop
 // given that order through its group here (PedGroup::PromoteMemberToLeader) and sat in a car since (the
@@ -36,9 +21,9 @@ bool OnFootOnly(s32 objective)
 }
 
 // In the car's list of passengers (the game's own bookkeeping; car_entry.cpp's IsPassengerOf goes by the ped's states)
-bool InPassengerList(Car* car, Ped* ped)
+bool InPassengerList(CarPtr car, PedPtr ped)
 {
-    for (PedListNode* n = car->mPassengersList.mpFirstPed; n; n = n->mpNext)
+    for (PedListNodePtr n = car->mPassengersList.mpFirstPed; n; n = n->mpNext)
     {
         if (n->mCharPed == ped)
         {
@@ -50,9 +35,9 @@ bool InPassengerList(Car* car, Ped* ped)
 
 // A player on foot at the map's bottom (z 1) with no block under it has fallen through the floor, and would walk there
 // for good: onto its column's ground
-void LiftFromUnderMap(Ped* ped)
+void LiftFromUnderMap(PedPtr ped)
 {
-    Sprite* s = ped && !ped->mCar && ped->mGameObject ? ped->mGameObject->mSpritePtr : NULL;
+    SpritePtr s = ped && !ped->mCar && ped->mGameObject ? ped->mGameObject->mSpritePtr : NULL;
     const s32 state = ped ? ped->mPedState1 : 0;
     if (!s || !gMap_0x370 || state == ped_state_1::immobilized_8 || state == ped_state_1::dead_9 || s->mZpos.ToInt() > 1)
     {
@@ -84,9 +69,9 @@ void net::engine::GuardPeds()
     // the side, as a car-jack would have put it
     for (int i = 0; i < PlayerCount(); i++)
     {
-        Ped* ped = InGamePed(i);
+        PedPtr ped = InGamePed(i);
         LiftFromUnderMap(ped);
-        Car* car = ped ? ped->mCar : NULL;
+        CarPtr car = ped ? ped->mCar : NULL;
         if (car && ped->mPedState1 == ped_state_1::in_car_10 && car->mDriver != ped && !InPassengerList(car, ped))
         {
             ForceOutBesideCar(ped, car);
@@ -94,9 +79,9 @@ void net::engine::GuardPeds()
     }
     // Any other ped driving a car with another driver or none (Ped::HandleShootingAtCar seats a scared one over a dummy_3
     // driver; two entries predicted into one tick): getting out, it clears that seat or reads no driver (Car::ClearDriver)
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
-        Car* car = p->mCar;
+        CarPtr car = p->mCar;
         if (car && !p->mPlayer && !p->mEnterCarAsPassenger && p->mPedState2 == ped_state_2::ped2_driving_10 && car->mDriver != p &&
             !car->IsTrainModel() && !IsSpareDriver(p) && !InPassengerList(car, p))
         {
@@ -106,9 +91,9 @@ void net::engine::GuardPeds()
     // A ped knocked flying (its body an object, Ped::mpObj2C) whose object is gone (the snapshot's removal, or
     // the server's pickups taking its place): Char::UpdateImmobilized read the object's sprite, freed (a crash at the end
     // of a long game). Without it, the game's own way: the ped is killed where it lies
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
-        Object* body = p->mpObj2C;
+        ObjectPtr body = p->mpObj2C;
         if (body && !body->mSprite)
         {
             p->mpObj2C = NULL;
@@ -116,9 +101,9 @@ void net::engine::GuardPeds()
     }
     // A car's AI remembered a car it hit that has no sprite now (one going), and read its position on the next tick
     // (CarAI::ManageCollisions: a crash in a resimulation)
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
-        CarAI* ai = c->mAI;
+        CarAIPtr ai = c->mAI;
         if (ai && ai->mCarInCollision && !ai->mCarInCollision->mCarSprite)
         {
             ai->mCarInCollision = NULL;
@@ -128,39 +113,39 @@ void net::engine::GuardPeds()
     // A chase task (police cars boxing in a wanted player) whose driver has no car with it now: its car went (the
     // server's) or is another (the snapshot's). CarAI::UpdateStateMachine found that driver in the table
     // (FindDriverInState) and read its car's task. Freed, and no car keeps it (as AmbulanceService does)
-    std::set<Ped*> peds;
-    std::set<Car*> cars;
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    std::set<PedPtr> peds;
+    std::set<CarPtr> cars;
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         peds.insert(p);
     }
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
         cars.insert(c);
     }
-    std::vector<Car*> wagons; // a train's carriages aren't on the pool's list
+    std::vector<CarPtr> wagons; // a train's carriages aren't on the pool's list
     TrainCars(wagons);
-    const std::set<Car*> carriages(wagons.begin(), wagons.end());
-    for (CarChaseTask& t : gCarChaseTaskTable->mEntries)
+    const std::set<CarPtr> carriages(wagons.begin(), wagons.end());
+    for (CarChaseTaskView t : gCarChaseTaskTable->mEntries)
     {
-        Ped* d = t.mpDriver;
-        Car* car = d && peds.count(d) ? d->mCar : NULL;
+        PedPtr d = t.mpDriver;
+        CarPtr car = d && peds.count(d) ? d->mCar : NULL;
         if (t.mInUse == 1 && !(car && cars.count(car) && car->mpChaseTask == &t))
         {
-            for (Car* c : cars)
+            for (CarPtr c : cars)
             {
                 c->mpChaseTask = c->mpChaseTask == &t ? NULL : c->mpChaseTask;
             }
             gCarChaseTaskTable->FreeEntry(&t);
         }
     }
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
         // A ped on foot in the car state (the snapshot's: the server's got in, its entry here another) with no car to get
         // into: Ped::UpdateCharB4 seats it in its char's target car, and read none. Its own car, or on foot
         // So for getting in and out (the snapshot's states, the car not here: Char::UpdateAnimState aligned it
         // with the doors of none, CarDoorAlignmentSolver): the car it gets into, or on foot
-        Char* body = p->mGameObject;
+        CharPtr body = p->mGameObject;
         const s32 s1 = p->mPedState1;
         if (body && (s1 == ped_state_1::in_car_10 || s1 == ped_state_1::entering_car_3 || s1 == ped_state_1::exiting_car_4) &&
             !(body->mTargetCar && cars.count(body->mTargetCar)))
@@ -223,22 +208,22 @@ void net::engine::GuardPeds()
 // as the game makes them), before each tick, the resimulated ones too
 void net::engine::KeepPlayerArrows()
 {
-    if (!gHud_2B00 || !gGame_0x40 || gGameSession.GetMultiplayerGamemode() == TAG_GAME_3)
+    if (!gHud_2B00 || !gGame_0x40 || gGameSession->GetMultiplayerGamemode() == TAG_GAME_3)
     {
         return; // the tag game: an arrow to the fugitive alone (TagGame.cpp)
     }
-    Hud_Arrow_7C_Array& arrows = gHud_2B00->mArrows;
+    Hud_Arrow_7C_ArrayView arrows = gHud_2B00->mArrows;
     for (int i = 0; i < MAX_PLAYERS; i++)
     {
-        Player* p = gGame_0x40->mPlayers[i];
+        PlayerPtr p = gGame_0x40->mPlayers[i];
         if (!p || p->mIsUser || !p->mInUse || !p->mPlayerPed)
         {
             continue;
         }
         bool found = false;
-        for (Hud_Arrow& a : arrows.mArray)
+        for (Hud_ArrowView a : arrows.mArray)
         {
-            const ArrowTrace& t = a.mTargets.mPrimaryTarget;
+            ArrowTraceView t = a.mTargets.mPrimaryTarget;
             const bool mine = a.mTargets.mGangInfo.mInUse && t.mTargetType == ArrowTargetType::Player_6 && t.mPlayer == p;
             // Made while its player had no ped (CreatePlayerArrows): uncoloured, sprite 0 (a cursor)
             if (mine && a.mTargets.mArrowSprtIdx == 0)
@@ -266,10 +251,10 @@ void net::engine::KeepPlayerArrows()
 namespace
 {
 // Whether grid 3 links <s> in the cell of its place, where SpriteGrid::Remove looks for it
-bool LinkedInItsCell(const Sprite* s)
+bool LinkedInItsCell(SpritePtr s)
 {
     const s32 x = std::min(255, std::max(0, s->mXy.x.ToInt())), y = std::min(255, std::max(0, s->mXy.y.ToInt()));
-    for (const GridSpriteLink* l = gSpriteGrid_3->GetCollideListAt(x, y); l; l = l->mpNext)
+    for (GridSpriteLinkPtr l = gSpriteGrid_3->GetCollideListAt(x, y); l; l = l->mpNext)
     {
         if (l->mpSprite == s)
         {
@@ -279,11 +264,11 @@ bool LinkedInItsCell(const Sprite* s)
     return false;
 }
 
-void Anchor(const Sprite* owner, AttachedSprite* first)
+void Anchor(SpritePtr owner, AttachedSpritePtr first)
 {
-    for (AttachedSprite* a = first; a; a = a->mpNext)
+    for (AttachedSpritePtr a = first; a; a = a->mpNext)
     {
-        Object* o = a->mpSprite ? a->mpSprite->AsObject2C() : NULL;
+        ObjectPtr o = a->mpSprite ? a->mpSprite->AsObject2C() : NULL;
         if (!o || !o->mSprite || o->mRemovalState)
         {
             continue;
@@ -317,16 +302,16 @@ void Anchor(const Sprite* owner, AttachedSprite* first)
 
 void net::engine::AnchorAttachments()
 {
-    for (Car* c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
+    for (CarPtr c = gCar_BC_Pool->mPool.mpPrev; c; c = c->mpNext)
     {
         if (c->mCarSprite)
         {
             Anchor(c->mCarSprite, c->mAttachments.mP18);
         }
     }
-    for (Ped* p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
+    for (PedPtr p = gPedPool->mPool.mpPrev; p; p = p->mpNext)
     {
-        Char* c = p->mGameObject;
+        CharPtr c = p->mGameObject;
         if (c && c->mSpritePtr && c->mSpritePtr->mInstanceId)
         {
             Anchor(c->mSpritePtr, c->mObj2c.mP18);

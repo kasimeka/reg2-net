@@ -4,8 +4,10 @@
 #pragma once
 #include "game.hpp"
 #include "port_stats.hpp"
+#include <chrono>
 #include <cstdio>
 #include <span>
+#include <thread>
 
 namespace reg2client
 {
@@ -25,17 +27,17 @@ struct Host
     // The rollback set: every game global (PortGlobals), a function's static by the original's address (PortStatic),
     // and the size of what NetPlay's pointer global points to
     std::span<const PortGlobal* const> (*Globals)();
-    unsigned int& (*Static)(unsigned int ogAddr);
-    unsigned int (*PointeeSizeOfNetPlay)(NetPlayRef);
+    void* (*GlobalAt)(unsigned int ogAddr); // aborts with the address if none is registered there
+    unsigned int (*PointeeSizeOfNetPlay)(NetPlayPtr);
 
     // Drawing between ticks (reG2's port/src/interpolation.hpp): a sprite's drawn offset from its game place
     struct Interp
     {
-        void (*SetOffset)(SpriteRef sprite, f32 dx, f32 dy, s32 rot, f32 smoothMs);
-        bool (*OffsetOf)(SpriteRef sprite, f32* dx, f32* dy, s32* rot);
-        void (*GlideFrom)(SpriteRef sprite, f32 x, f32 y, f64 ticks);
-        bool (*GlideOffset)(SpriteRef sprite, f32* dx, f32* dy);
-        void (*SlideFrom)(SpriteRef sprite, SpriteRef from, f32 ticks, bool flash);
+        void (*SetOffset)(SpritePtr sprite, f32 dx, f32 dy, s32 rot, f32 smoothMs);
+        bool (*OffsetOf)(SpritePtr sprite, f32* dx, f32* dy, s32* rot);
+        void (*GlideFrom)(SpritePtr sprite, f32 x, f32 y, f64 ticks);
+        bool (*GlideOffset)(SpritePtr sprite, f32* dx, f32* dy);
+        void (*SlideFrom)(SpritePtr sprite, SpritePtr from, f32 ticks, bool flash);
         void (*SnapshotResim)();
         bool (*TakeSlideMeasure)(f32* sum, f32* count);
     } interp;
@@ -43,7 +45,7 @@ struct Host
     // Another player's muzzle flash drawn at its drawn gun (reG2's port/src/shot_flash.hpp)
     struct ShotFlash
     {
-        void (*Add)(SpriteRef shooter, u32 tick);
+        void (*Add)(SpritePtr shooter, u32 tick);
         void (*Clear)();
         void (*SetTick)(u32 tick);
     } shotFlash;
@@ -68,6 +70,11 @@ struct Host
     void (*MixerStats)(PortMixerStats* out);
     // The game's own gRng.get_int(max): the particles' draws while the netcode doesn't separate them
     s16 (*GameRandInt)(s16 max);
+    // The ambient traffic's car limit as the host's spawner has it now (port/src/net_hooks.hpp PortTrafficLimit)
+    s32 (*TrafficLimit)();
+    // While on, every HUD x position uses the centre anchor, so a group spanning the layout stays together
+    // (reG2's PortUiCentred, Source/Camera.hpp)
+    void (*UiCentred)(bool on);
 };
 
 const Host& TheHost();
@@ -75,23 +82,23 @@ const Host& TheHost();
 // reG2's names for them, as the engine calls them
 namespace PortInterp
 {
-inline void SetOffset(SpriteRef s, f32 dx, f32 dy, s32 rot, f32 smoothMs)
+inline void SetOffset(SpritePtr s, f32 dx, f32 dy, s32 rot, f32 smoothMs)
 {
     TheHost().interp.SetOffset(s, dx, dy, rot, smoothMs);
 }
-inline bool OffsetOf(SpriteRef s, f32* dx, f32* dy, s32* rot)
+inline bool OffsetOf(SpritePtr s, f32* dx, f32* dy, s32* rot)
 {
     return TheHost().interp.OffsetOf(s, dx, dy, rot);
 }
-inline void GlideFrom(SpriteRef s, f32 x, f32 y, f64 ticks)
+inline void GlideFrom(SpritePtr s, f32 x, f32 y, f64 ticks)
 {
     TheHost().interp.GlideFrom(s, x, y, ticks);
 }
-inline bool GlideOffset(SpriteRef s, f32* dx, f32* dy)
+inline bool GlideOffset(SpritePtr s, f32* dx, f32* dy)
 {
     return TheHost().interp.GlideOffset(s, dx, dy);
 }
-inline void SlideFrom(SpriteRef s, SpriteRef from, f32 ticks, bool flash)
+inline void SlideFrom(SpritePtr s, SpritePtr from, f32 ticks, bool flash)
 {
     TheHost().interp.SlideFrom(s, from, ticks, flash);
 }
@@ -107,7 +114,7 @@ inline bool TakeSlideMeasure(f32* sum, f32* count)
 
 namespace PortShotFlash
 {
-inline void Add(SpriteRef shooter, u32 tick)
+inline void Add(SpritePtr shooter, u32 tick)
 {
     TheHost().shotFlash.Add(shooter, tick);
 }
@@ -163,11 +170,12 @@ inline const PortGlobal* const* PortGlobals(size_t* count)
     *count = all.size();
     return all.data();
 }
-inline unsigned int& PortStatic(unsigned int ogAddr)
+template <class T>
+inline T& PortStatic(unsigned int ogAddr) // a linear search per use: keep it out of tight loops
 {
-    return TheHost().Static(ogAddr);
+    return *static_cast<T*>(TheHost().GlobalAt(ogAddr));
 }
-inline unsigned int PortPointeeSizeOf(NetPlayRef p)
+inline unsigned int PortPointeeSizeOf(NetPlayPtr p)
 {
     return TheHost().PointeeSizeOfNetPlay(p);
 }
@@ -179,8 +187,35 @@ inline void port_MixerStats(PortMixerStats* out)
 {
     TheHost().MixerStats(out);
 }
+inline s32 PortTrafficLimit()
+{
+    return TheHost().TrafficLimit();
+}
+struct PortUiCentred
+{
+    PortUiCentred()
+    {
+        TheHost().UiCentred(true);
+    }
+    ~PortUiCentred()
+    {
+        TheHost().UiCentred(false);
+    }
+};
+
 inline FILE* port_fopen(const char* name, const char* mode)
 {
     return TheHost().OpenFile(name, mode);
+}
+
+// The compat layer's Win32 clock and sleep (reG2's port/compat), which the engine's logs and waits use
+inline uint32_t timeGetTime()
+{
+    using namespace std::chrono;
+    return static_cast<uint32_t>(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
+}
+inline void Sleep(uint32_t ms)
+{
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
 } // namespace reg2client

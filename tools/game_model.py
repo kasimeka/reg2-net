@@ -57,6 +57,18 @@ def where(c: cindex.Cursor) -> str:
     return f"{c.location.file.name}:{c.location.line}" if c.location.file else "?"
 
 
+def default_of(param: cindex.Cursor) -> str | None:
+    """A parameter's default argument, as its tokens spell it."""
+    tokens = [t.spelling for t in param.get_tokens()]
+    if "=" not in tokens:
+        return None
+    return " ".join(tokens[tokens.index("=") + 1 :])
+
+
+def params(c: cindex.Cursor) -> list[dict[str, object]]:
+    return [{"name": a.spelling, "type": a.type.spelling, "default": default_of(a)} for a in c.get_arguments()]
+
+
 def record(c: cindex.Cursor) -> dict[str, object]:
     t = c.type
     fields = []
@@ -81,7 +93,7 @@ def record(c: cindex.Cursor) -> dict[str, object]:
                     "name": ch.spelling,
                     "kind": ch.kind.name,
                     "result": ch.result_type.spelling,
-                    "params": [{"name": a.spelling, "type": a.type.spelling} for a in ch.get_arguments()],
+                    "params": params(ch),
                     "static": ch.is_static_method(),
                     "const": ch.is_const_method(),
                     "virtual": ch.is_virtual_method(),
@@ -131,6 +143,7 @@ def main() -> None:
     enums: dict[str, object] = {}
     variables: dict[str, object] = {}
     functions: dict[str, object] = {}
+    typedefs: dict[str, object] = {}
     for c in tu.cursor.walk_preorder():
         if c.location.file is None or not c.is_definition() and c.kind in RECORDS:
             continue
@@ -148,6 +161,11 @@ def main() -> None:
             records.setdefault(name, r)
         elif c.kind == cindex.CursorKind.ENUM_DECL and c.is_definition():
             enums.setdefault(name, enum(c))
+        elif c.kind in (cindex.CursorKind.TYPEDEF_DECL, cindex.CursorKind.TYPE_ALIAS_DECL) and c.semantic_parent.kind in (
+            cindex.CursorKind.TRANSLATION_UNIT,
+            cindex.CursorKind.NAMESPACE,
+        ):
+            typedefs.setdefault(name, {"name": name, "type": c.underlying_typedef_type.get_canonical().spelling, "at": where(c)})
         elif c.kind == cindex.CursorKind.VAR_DECL and c.semantic_parent.kind in (
             cindex.CursorKind.TRANSLATION_UNIT,
             cindex.CursorKind.NAMESPACE,
@@ -162,11 +180,15 @@ def main() -> None:
                 {
                     "name": name,
                     "result": c.result_type.spelling,
-                    "params": [{"name": a.spelling, "type": a.type.spelling} for a in c.get_arguments()],
+                    "params": params(c),
                     "at": where(c),
                 },
             )
-    json.dump({"records": records, "enums": enums, "variables": variables, "functions": functions}, sys.stdout, indent=1)
+    json.dump(
+        {"records": records, "enums": enums, "variables": variables, "functions": functions, "typedefs": typedefs},
+        sys.stdout,
+        indent=1,
+    )
 
 
 if __name__ == "__main__":
