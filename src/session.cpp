@@ -138,6 +138,19 @@ const std::string& LeftWhy()
     return gLeftWhy;
 }
 
+void ReadOverlay(Overlay& out)
+{
+    static net::engine::OverlayText text;
+    net::engine::ReadOverlay(text);
+    out.corner = text.corner;
+    out.panel = text.panel;
+    out.chat = text.chat;
+    out.centre = text.centre;
+    out.banner = text.banner;
+    out.announcement = text.announcement;
+    out.warning = text.warning;
+}
+
 void Standings(std::vector<PlayerRow>& out)
 {
     out.clear();

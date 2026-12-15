@@ -4,6 +4,7 @@ engine-engine.hpp.patch
 engine-internal.hpp.patch
 engine-members.hpp.patch
 engine-netplay.cpp.patch
+engine-overlay.cpp.patch
 engine-ped_state.cpp.patch
 engine-rollback.cpp.patch
 engine-scoreboard.cpp.patch

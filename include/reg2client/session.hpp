@@ -59,4 +59,18 @@ struct PlayerRow
     bool you, dead, chatting;
 };
 void Standings(std::vector<PlayerRow>& out);
+
+// What reG2 draws over the frame (the netcode's overlay), for a host that lays it out itself rather than calling
+// gPortDrawOverlay. ASCII text.
+struct Overlay
+{
+    std::vector<std::string> corner; // the round's line (time, rank), the ping: reG2 right-aligns them at the bottom
+    std::vector<std::string> panel; // the warmup, votes, results, near the top; a line with tabs is a table row
+    std::vector<std::string> chat; // the chat lines still showing (10 s each, the last 5), the oldest first
+    std::string centre; // a status line in the middle ("" none)
+    std::string banner; // one large line in the middle, capitals ("" none)
+    std::string announcement; // a passing notice under the panel ("" none)
+    int warning; // the connection: 0 good, 1 lagging, 2 no signal
+};
+void ReadOverlay(Overlay& out);
 } // namespace reg2client

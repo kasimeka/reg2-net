@@ -227,6 +227,15 @@ void AddChatLine(const std::string& line);
 void SetNetPanel(const std::vector<std::string>& lines);
 // One line drawn large in the middle of the frame (the game's message font) until changed; empty: none
 void SetNetBanner(const std::string& text);
+// reg2client: what DrawOverlay would draw now, for a host that lays it out itself; the chat lines still showing, the
+// oldest first, and the announcement only while it shows
+struct OverlayText
+{
+    std::vector<std::string> corner, panel, chat;
+    std::string centre, banner, announcement;
+    int warning;
+};
+void ReadOverlay(OverlayText& out);
 // The next map, a game of <players> with this machine's as <localPlayer>: this one ends after the netcode's <endTick>
 // (<tick> now) and that one starts at once, without the frontend (winmain.cpp, gPortNextNetworkGame); KeepMapChange
 // every frame until then. GameGeneration counts the games, for the session to start over when it changes
