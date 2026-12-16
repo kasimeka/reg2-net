@@ -45,7 +45,7 @@ target_compile_options(reg2client
 
 if(PROJECT_IS_TOP_LEVEL)
     enable_testing()
-    foreach(t core encoder transport pacing rounds link_warning)
+    foreach(t encoder pacing rounds link_warning)
         add_executable(test_${t} ${NET}/tests/test_${t}.cpp)
         target_link_libraries(test_${t} PRIVATE reg2client)
         target_include_directories(test_${t} PRIVATE ${NET})

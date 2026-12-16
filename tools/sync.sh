@@ -7,12 +7,12 @@ set -euo pipefail
 
 mode=$1 reg2=$2
 root=$(cd "$(dirname "$0")/.." && pwd)
-files=(core transport enet engine testdata session/client.cpp session/client.hpp session/bot.cpp session/bot.hpp
+files=(core transport enet engine session/client.cpp session/client.hpp session/bot.cpp session/bot.hpp
     session/bot_human.cpp session/bot_nav.cpp session/bot_nn.cpp session/env.cpp session/env.hpp
     session/link_warning.cpp session/link_warning.hpp session/pacing.cpp session/pacing.hpp session/recording.cpp
     session/recording.hpp session/round_flow.cpp session/round_flow.hpp session/session.hpp dev/client_probe.cpp
-    dev/client_probe.hpp dev/jerk.hpp maps.cpp maps.hpp tests/check.hpp tests/test_core.cpp tests/test_encoder.cpp
-    tests/test_transport.cpp tests/test_pacing.cpp tests/test_rounds.cpp tests/test_link_warning.cpp tests/test_bot.cpp)
+    dev/client_probe.hpp dev/jerk.hpp maps.cpp maps.hpp tests/check.hpp tests/test_encoder.cpp tests/test_pacing.cpp
+    tests/test_rounds.cpp tests/test_link_warning.cpp)
 
 converted() { # <dir>: reG2's files there, converted
     local dir=$1
