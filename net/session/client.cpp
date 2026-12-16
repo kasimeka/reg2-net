@@ -3,6 +3,7 @@
 #include "client.hpp"
 #include "env.hpp"
 #include "../maps.hpp"
+#include "reg2client/host.hpp"
 #include <algorithm>
 #include <ctype.h>
 #include <chrono>
@@ -205,6 +206,19 @@ static bool HaveMap(const std::string& gmp, const std::string& sty, const std::s
     return false;
 }
 
+// The same map as the server's, as far as the host checks (MapFiles::Differing), else <error> says which file differs
+static bool SameMap(const std::string& map, const std::string& gmp, const std::string& sty, const std::string& scr, const net::MapPrint& print,
+                    std::string* error)
+{
+    const char* differs = reg2client::MapFiles::Differing(gmp.c_str(), sty.c_str(), scr.c_str(), print.gmp, print.sty, print.scr);
+    if (!differs)
+    {
+        return true;
+    }
+    *error = "your copy of " + map + " differs from the server's (data/" + differs + ")";
+    return false;
+}
+
 bool net::Client::OnWelcome(const TransportEvent& e, engine::NetworkGame* pGame, std::string* error)
 {
     BitReader r(e.data.data(), e.data.size());
@@ -222,7 +236,7 @@ bool net::Client::OnWelcome(const TransportEvent& e, engine::NetworkGame* pGame,
         *error = "a welcome we don't understand";
         return false;
     }
-    if (!PlainNames(BadMapName(welcome), "the server", error) || !HaveMap(welcome.gmp, welcome.sty, welcome.scr, error) ||
+    if (!PlainNames(BadMapName(welcome), "the server", error) || !HaveMap(welcome.gmp, welcome.sty, welcome.scr, error) || !SameMap(welcome.map, welcome.gmp, welcome.sty, welcome.scr, welcome.print, error) ||
         !PlayableMap(welcome.map, welcome.gmp, error))
     {
         SendLeave(*error);
@@ -1073,7 +1087,7 @@ void net::Client::OnMapChange(BitReader& r)
     }
 }
 
-bool net::Client::ChangeGame(const std::string& map, const std::string& gmp, const std::string& sty, const std::string& scr, const MapPrint& /*print: not checked*/,
+bool net::Client::ChangeGame(const std::string& map, const std::string& gmp, const std::string& sty, const std::string& scr, const MapPrint& print,
                              int game, int players, int slot, uint32_t endTick)
 {
     std::string missing;
@@ -1081,7 +1095,7 @@ bool net::Client::ChangeGame(const std::string& map, const std::string& gmp, con
     {
         missing = "the server's next game has " + std::to_string(players) + " players, not enough for us (player " + std::to_string(slot) + ")";
     }
-    if (!missing.empty() || !PlainNames(BadMapName(map, gmp, sty, scr), "the server", &missing) || !HaveMap(gmp, sty, scr, &missing) ||
+    if (!missing.empty() || !PlainNames(BadMapName(map, gmp, sty, scr), "the server", &missing) || !HaveMap(gmp, sty, scr, &missing) || !SameMap(map, gmp, sty, scr, print, &missing) ||
         !PlayableMap(map, gmp, &missing))
     {
         printf("net: frame %u, %s\n", mFrame, missing.c_str());

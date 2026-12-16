@@ -1,38 +1,37 @@
 --- a/net/session/client.cpp
 +++ b/net/session/client.cpp
-@@ -202,22 +202,6 @@
-     }
-     const std::string name = scr.substr(0, scr.rfind('.'));
-     *error = "no map " + name + " here (data/" + missing + ")";
--    return false;
--}
--
+@@ -3,6 +3,7 @@
+ #include "client.hpp"
+ #include "env.hpp"
+ #include "../maps.hpp"
++#include "reg2client/host.hpp"
+ #include <algorithm>
+ #include <ctype.h>
+ #include <chrono>
+@@ -205,19 +206,16 @@
+     return false;
+ }
+ 
 -// The same map as the server's: its files as the server has them, else <error> says which differs
--static bool SameMap(const std::string& map, const std::string& gmp, const std::string& sty, const std::string& scr, const net::MapPrint& print,
--                    std::string* error)
--{
++// The same map as the server's, as far as the host checks (MapFiles::Differing), else <error> says which file differs
+ static bool SameMap(const std::string& map, const std::string& gmp, const std::string& sty, const std::string& scr, const net::MapPrint& print,
+                     std::string* error)
+ {
 -    const std::string* differs = net::engine::DataFileCrc(gmp) != print.gmp   ? &gmp
 -                                 : net::engine::DataFileCrc(sty) != print.sty ? &sty
 -                                 : net::engine::DataFileCrc(scr) != print.scr ? &scr
 -                                                                              : NULL;
--    if (!differs)
--    {
--        return true;
--    }
++    const char* differs = reg2client::MapFiles::Differing(gmp.c_str(), sty.c_str(), scr.c_str(), print.gmp, print.sty, print.scr);
+     if (!differs)
+     {
+         return true;
+     }
 -    *error = "your copy of " + map + " differs from the server's (data/" + *differs + ")";
++    *error = "your copy of " + map + " differs from the server's (data/" + differs + ")";
      return false;
  }
  
-@@ -238,7 +222,7 @@
-         *error = "a welcome we don't understand";
-         return false;
-     }
--    if (!PlainNames(BadMapName(welcome), "the server", error) || !HaveMap(welcome.gmp, welcome.sty, welcome.scr, error) || !SameMap(welcome.map, welcome.gmp, welcome.sty, welcome.scr, welcome.print, error) ||
-+    if (!PlainNames(BadMapName(welcome), "the server", error) || !HaveMap(welcome.gmp, welcome.sty, welcome.scr, error) ||
-         !PlayableMap(welcome.map, welcome.gmp, error))
-     {
-         SendLeave(*error);
-@@ -814,7 +798,7 @@
+@@ -814,7 +812,7 @@
      BitReader r(e.data.data(), e.data.size());
      r.Bits(8);
      const uint32_t sent = r.Bits(32);
@@ -41,21 +40,3 @@
      if (sample < 10000) // A pong from before a reconnect or a clock wrap, dropped
      {
          mPingMs = mPingMs ? (mPingMs * 3 + sample) / 4 : sample;
-@@ -1089,7 +1073,7 @@
-     }
- }
- 
--bool net::Client::ChangeGame(const std::string& map, const std::string& gmp, const std::string& sty, const std::string& scr, const MapPrint& print,
-+bool net::Client::ChangeGame(const std::string& map, const std::string& gmp, const std::string& sty, const std::string& scr, const MapPrint& /*print: not checked*/,
-                              int game, int players, int slot, uint32_t endTick)
- {
-     std::string missing;
-@@ -1097,7 +1081,7 @@
-     {
-         missing = "the server's next game has " + std::to_string(players) + " players, not enough for us (player " + std::to_string(slot) + ")";
-     }
--    if (!missing.empty() || !PlainNames(BadMapName(map, gmp, sty, scr), "the server", &missing) || !HaveMap(gmp, sty, scr, &missing) || !SameMap(map, gmp, sty, scr, print, &missing) ||
-+    if (!missing.empty() || !PlainNames(BadMapName(map, gmp, sty, scr), "the server", &missing) || !HaveMap(gmp, sty, scr, &missing) ||
-         !PlayableMap(map, gmp, &missing))
-     {
-         printf("net: frame %u, %s\n", mFrame, missing.c_str());

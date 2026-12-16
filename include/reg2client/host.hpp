@@ -64,6 +64,10 @@ struct Host
     FILE* (*OpenFile)(const char* name, const char* mode);
     // The CD's script fixes (port/src/cd_scripts.hpp): a map's .scr as the 1999 CD had it
     uint32_t (*FixCdScript)(const char* name, uint8_t* data);
+    // A map the server plays, with the CRC-32s of its files there (MapPrint): the file the host's copy differs in, which
+    // the client then refuses the map for, or NULL to play it. NULL itself: every map is played
+    const char* (*DifferingMapFile)(const char* gmp, const char* sty, const char* scr, uint32_t gmpCrc, uint32_t styCrc,
+                                    uint32_t scrCrc);
     // A player's look in its font (port/src/player_looks.hpp)
     s32 (*FontRemap)(s32 font, s32 player);
     // The mixer's counters since the last call (port/src/net_hooks.hpp port_MixerStats)
@@ -178,6 +182,15 @@ inline uint32_t Fix(const char* name, uint8_t* data)
     return TheHost().FixCdScript(name, data);
 }
 } // namespace CdScripts
+
+namespace MapFiles
+{
+inline const char* Differing(const char* gmp, const char* sty, const char* scr, uint32_t gmpCrc, uint32_t styCrc,
+                             uint32_t scrCrc)
+{
+    return TheHost().DifferingMapFile ? TheHost().DifferingMapFile(gmp, sty, scr, gmpCrc, styCrc, scrCrc) : NULL;
+}
+} // namespace MapFiles
 
 inline const PortGlobal* const* PortGlobals(size_t* count)
 {
